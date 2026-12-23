@@ -23,6 +23,7 @@ export interface PushEnv {
   ANALYTICS?: AnalyticsEngineDataset;
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_JWK?: string;
+  PREVIEW_MODE?: string;
 }
 
 export interface PushSubscriptionInput {
@@ -105,6 +106,7 @@ function trackDelivery(ae: AnalyticsEngineDataset | undefined, args: { status: s
 }
 
 async function sendPush(env: PushEnv, sub: Pick<PushSubscriptionRow, 'endpoint' | 'p256dh' | 'auth'>, payload: AlertPayload, urgency: 'normal' | 'high'): Promise<number> {
+  if (env.PREVIEW_MODE === '1') throw new Error('Push notifications are disabled in preview mode');
   if (!env.VAPID_PRIVATE_JWK || !env.VAPID_PUBLIC_KEY) throw new Error('VAPID keys are not configured');
   const { d } = JSON.parse(env.VAPID_PRIVATE_JWK) as { d?: string };
   // aes128gcm (RFC 8291) is required by Apple's push service; legacy aesgcm is rejected.

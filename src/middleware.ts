@@ -1,6 +1,7 @@
 import { defineMiddleware, sequence } from 'astro:middleware';
 import { trackPageView } from '@/lib/analytics';
 import { classifyTraffic } from '@/lib/telemetry-shared';
+import { isPreviewMode, PREVIEW_HOST } from '@/lib/preview';
 
 // ── Security headers (ported from next.config.js) ────────────────────────────
 const SECURITY_HEADERS: Record<string, string> = {
@@ -29,6 +30,10 @@ const CANONICAL_HOST = 'baytremor.com';
 
 const canonicalHostMiddleware = defineMiddleware(async (context, next) => {
   const url = new URL(context.request.url);
+  // Preview custom domain must never be redirected to production.
+  if (url.hostname === PREVIEW_HOST) {
+    return next();
+  }
   if (url.hostname === `www.${CANONICAL_HOST}`) {
     url.hostname = CANONICAL_HOST;
     return new Response(null, { status: 301, headers: { Location: url.toString() } });
@@ -79,6 +84,29 @@ const BROWSER_HTML_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
 // any sub-path (e.g. '/community' and '/community/general/foo').
 const CACHE_BYPASS_PATHS = ['/', '/api', '/community', '/my-area', '/history'];
 
+const PREVIEW_ROBOTS_TAG = 'noindex, nofollow, noarchive';
+const PREVIEW_ROBOTS_TXT = 'User-agent: *\nDisallow: /\n';
+
+const previewMiddleware = defineMiddleware(async (context, next) => {
+  const url = new URL(context.request.url);
+  const env = context.locals.runtime?.env;
+  if (!isPreviewMode(env, url.hostname)) return next();
+
+  if (url.pathname === '/robots.txt') {
+    return new Response(PREVIEW_ROBOTS_TXT, {
+      headers: {
+        'Content-Type': 'text/plain',
+        'X-Robots-Tag': PREVIEW_ROBOTS_TAG,
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
+  const response = await next();
+  response.headers.set('X-Robots-Tag', PREVIEW_ROBOTS_TAG);
+  return response;
+});
+
 const cacheMiddleware = defineMiddleware(async (context, next) => {
   const url = new URL(context.request.url);
   const start = Date.now();
@@ -94,6 +122,15 @@ const cacheMiddleware = defineMiddleware(async (context, next) => {
   const cacheVersion = env?.CF_VERSION_METADATA?.id ?? 'dev';
 
   if (context.request.method !== 'GET') return next();
+
+  // Preview deployments must be visible immediately — never serve or store HTML
+  // in the edge cache.
+  if (isPreviewMode(env, url.hostname)) {
+    const r = await next();
+    trackPageView(ae, { route: url.pathname, country, status: r.status, cacheHit: false, durationMs: Date.now() - start, traffic });
+    r.headers.set('Cache-Control', 'no-store');
+    return r;
+  }
 
   // Bypass for private/dynamic routes
   if (CACHE_BYPASS_PATHS.some((p) => url.pathname === p || url.pathname.startsWith(`${p}/`))) {
@@ -143,4 +180,10 @@ const cacheMiddleware = defineMiddleware(async (context, next) => {
   return response;
 });
 
-export const onRequest = sequence(canonicalHostMiddleware, geoMiddleware, securityHeadersMiddleware, cacheMiddleware);
+export const onRequest = sequence(
+  previewMiddleware,
+  canonicalHostMiddleware,
+  geoMiddleware,
+  securityHeadersMiddleware,
+  cacheMiddleware,
+);

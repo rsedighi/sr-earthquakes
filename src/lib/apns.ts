@@ -85,6 +85,7 @@ export interface APNsEnv {
   APNS_KEY_ID?: string;
   APNS_TEAM_ID?: string;
   APNS_BUNDLE_ID?: string;
+  PREVIEW_MODE?: string;
 }
 
 export interface NotificationPayload {
@@ -111,6 +112,9 @@ export async function sendAPNs(
   env: APNsEnv,
   production = true,
 ): Promise<APNsResult> {
+  if (env.PREVIEW_MODE === '1') {
+    return { success: false, error: 'APNs disabled in preview mode' };
+  }
   if (!env.APNS_KEY || !env.APNS_KEY_ID || !env.APNS_TEAM_ID) {
     return { success: false, error: 'APNs env vars not configured' };
   }

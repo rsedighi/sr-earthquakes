@@ -13,6 +13,7 @@ import { dispatchWebPushAlerts } from './lib/push';
 import { sendAPNs, distanceMiles } from './lib/apns';
 import { getDevicesForNotification, unregisterDevice } from './lib/d1';
 import type { NotificationPayload } from './lib/apns';
+import { isPreviewMode } from './lib/preview';
 
 export { EarthquakeRoom, CommentRoom };
 
@@ -20,6 +21,10 @@ export { EarthquakeRoom, CommentRoom };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function scheduled(_event: unknown, env: any, ctx: ExecutionContext): Promise<void> {
+  if (isPreviewMode(env)) {
+    console.log('[cron] skipped in preview mode');
+    return;
+  }
   ctx.waitUntil(handleScheduled(env));
   ctx.waitUntil(runMonitors(env).catch((err) => console.error('[monitor] run failed:', err)));
 }
@@ -31,6 +36,10 @@ const MAX_PUSH_ATTEMPTS = 3;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function queue(batch: { messages: Array<{ body: unknown; attempts: number; ack(): void; retry(): void }> }, env: any): Promise<void> {
+  if (isPreviewMode(env) || !env.NOTIFICATION_QUEUE) {
+    for (const msg of batch.messages) msg.ack();
+    return;
+  }
   if (!env.DB) return;
 
   for (const msg of batch.messages) {

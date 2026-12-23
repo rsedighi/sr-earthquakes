@@ -14,6 +14,7 @@ import { featuresToInsertable, upsertEarthquakes } from './earthquakes-db';
 import { backfillRange } from './backfill';
 import { trackNewQuake } from './analytics';
 import { MIN_ENQUEUE_MAGNITUDE, purgeOldDeliveries } from './push';
+import { isPreviewMode } from './preview';
 
 // Safety-net backfill: once per hour the cron walks the last 7 days of USGS
 // Bay Area data and re-upserts into D1. Idempotent (INSERT OR IGNORE), so this
@@ -32,8 +33,11 @@ type FeedName   = typeof FEEDS[number];
 
 type CronEnv = Pick<
   Env,
-  'EARTHQUAKE_KV' | 'EARTHQUAKE_ROOM' | 'NOTIFICATION_QUEUE' | 'DB' | 'ANALYTICS'
->;
+  'EARTHQUAKE_KV' | 'EARTHQUAKE_ROOM' | 'DB' | 'ANALYTICS'
+> & {
+  NOTIFICATION_QUEUE?: Queue;
+  PREVIEW_MODE?: string;
+};
 
 async function fetchUSGS(feed: FeedName): Promise<USGSResponse> {
   const res = await fetch(`${USGS_BASE}/${feed}.geojson`);
@@ -42,6 +46,11 @@ async function fetchUSGS(feed: FeedName): Promise<USGSResponse> {
 }
 
 export async function handleScheduled(env: CronEnv): Promise<void> {
+  if (isPreviewMode(env)) {
+    console.log('[cron] skipped in preview mode');
+    return;
+  }
+
   // 1 + 2 + 3: Fetch, diff, and store all feeds in parallel
   const results = await Promise.allSettled(
     FEEDS.map(async (feed) => {

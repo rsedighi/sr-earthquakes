@@ -2,6 +2,7 @@
 import '../styles/globals.css';
 import { NavBarWithProviders } from '@/components/nav-bar-with-providers';
 import { generateHomepageSchemas } from '@/lib/seo';
+import { isPreviewMode } from '@/lib/preview';
 
 interface Props {
   title?: string;
@@ -31,6 +32,8 @@ const {
 
 const schemas = schema ?? generateHomepageSchemas();
 const appVersion = Astro.locals.runtime?.env?.CF_VERSION_METADATA?.id ?? 'dev';
+const previewMode = isPreviewMode(Astro.locals.runtime?.env, Astro.url.hostname);
+const robotsNoindex = noindex || previewMode;
 ---
 
 <!DOCTYPE html>
@@ -43,7 +46,7 @@ const appVersion = Astro.locals.runtime?.env?.CF_VERSION_METADATA?.id ?? 'dev';
     <title>{title}</title>
     <meta name="description" content={description} />
     {keywords && <meta name="keywords" content={keywords} />}
-    {noindex && <meta name="robots" content="noindex,nofollow" />}
+    {robotsNoindex && <meta name="robots" content="noindex,nofollow" />}
     <link rel="canonical" href={canonical} />
 
     <!-- Favicons -->
@@ -232,6 +235,14 @@ const appVersion = Astro.locals.runtime?.env?.CF_VERSION_METADATA?.id ?? 'dev';
     />
   </head>
   <body class="font-sans antialiased min-h-screen">
+    {previewMode && (
+      <div
+        class="pointer-events-none fixed top-2 right-2 z-[60] rounded-full border border-amber-300/50 bg-amber-400 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-neutral-950 shadow-lg"
+        role="status"
+      >
+        Preview
+      </div>
+    )}
     <NavBarWithProviders client:load currentPath={Astro.url.pathname} />
     <slot />
   </body>

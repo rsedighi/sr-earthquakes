@@ -16,12 +16,17 @@ import {
   isAuthorized,
   MAX_UPLOAD_BYTES,
 } from '@/lib/r2';
+import { isPreviewMode } from '@/lib/preview';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   const { env } = locals.runtime;
 
   if (!env.MEDIA_R2) {
     return Response.json({ error: 'Media storage not configured' }, { status: 503 });
+  }
+
+  if (isPreviewMode(env, new URL(request.url).hostname)) {
+    return Response.json({ error: 'Media uploads are disabled in preview' }, { status: 403 });
   }
 
   if (!isAuthorized(request, env.MEDIA_UPLOAD_TOKEN)) {

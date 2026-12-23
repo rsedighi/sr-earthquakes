@@ -10,10 +10,12 @@
  */
 import { getLastKnownEarthquakeFeed } from './kv';
 
-type MonitorEnv = Pick<Env, 'EARTHQUAKE_KV' | 'EMAIL'> & {
+type MonitorEnv = Pick<Env, 'EARTHQUAKE_KV'> & {
+  EMAIL?: SendEmail;
   CF_ACCOUNT_ID?: string;
   CF_ANALYTICS_TOKEN?: string;
   OPS_ALERT_EMAIL?: string;
+  PREVIEW_MODE?: string;
 };
 
 interface Finding {
@@ -104,6 +106,10 @@ async function checkTelemetry(env: MonitorEnv): Promise<Finding[]> {
 }
 
 async function sendEmail(env: MonitorEnv, subject: string, text: string): Promise<void> {
+  if (env.PREVIEW_MODE === '1' || !env.EMAIL) {
+    console.error(`[monitor] email skipped (preview or EMAIL unbound); would have sent: ${subject}\n${text}`);
+    return;
+  }
   if (!env.OPS_ALERT_EMAIL) {
     console.error(`[monitor] OPS_ALERT_EMAIL not set; would have sent: ${subject}\n${text}`);
     return;

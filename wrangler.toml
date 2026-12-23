@@ -86,3 +86,63 @@ binding = "CF_VERSION_METADATA"
 # ── Browser push (public VAPID key; private key is the VAPID_PRIVATE_JWK secret) ──
 [vars]
 VAPID_PUBLIC_KEY = "BCSs4CepsdqlPHegcw4Q7_Mf_zx0bTH37BU9mWVafFi8dOGoLLgFdeT-M4jrPvY1sisJG7WUtJOzvhb3-eC61B0"
+
+# ── Preview / staging (preview.baytremor.com) ────────────────────────────────
+# Bindings, vars, routes, queues, and send_email are not inherited.
+# triggers ARE inherited, so crons must be cleared explicitly.
+# Deploy: npm run deploy:preview
+# Migrate once: npm run db:migrate:preview
+[env.preview]
+name = "sr-earthquakes-preview"
+workers_dev = true
+routes = [{ pattern = "preview.baytremor.com", custom_domain = true }]
+
+[[env.preview.d1_databases]]
+binding = "DB"
+database_name = "earthquake-tracker-preview"
+database_id = "7405fad2-e7e6-48e1-85bb-0a1b1ea8426a"
+migrations_dir = "migrations"
+
+[[env.preview.kv_namespaces]]
+binding = "EARTHQUAKE_KV"
+id = "9fe02d2ee35142c5a02adcf630f7fe2d"
+
+[[env.preview.kv_namespaces]]
+binding = "FEATURE_FLAGS_KV"
+id = "f523e258a3a940dfa307f074efb25d71"
+
+[[env.preview.durable_objects.bindings]]
+name = "EARTHQUAKE_ROOM"
+class_name = "EarthquakeRoom"
+
+[[env.preview.durable_objects.bindings]]
+name = "COMMENT_ROOM"
+class_name = "CommentRoom"
+
+# Basemap PMTiles live in earthquake-media (MEDIA_R2). Bind for reads so maps
+# match production; preview request handlers refuse writes to this bucket.
+[[env.preview.r2_buckets]]
+binding = "MEDIA_R2"
+bucket_name = "earthquake-media"
+
+[[env.preview.r2_buckets]]
+binding = "HISTORICAL_R2"
+bucket_name = "earthquake-historical"
+
+[[env.preview.analytics_engine_datasets]]
+binding = "ANALYTICS"
+dataset = "earthquake_events_preview"
+
+[env.preview.version_metadata]
+binding = "CF_VERSION_METADATA"
+
+[env.preview.triggers]
+crons = []
+
+# Intentionally omitted: queues.producers, queues.consumers, send_email (EMAIL).
+# PUBLIC_BASE_URL stays a build-time Astro PUBLIC_ var (defaults to
+# https://baytremor.com). Setting it in Wrangler vars would not change
+# canonicals/sitemaps baked in at `astro build`. Preview is noindexed instead.
+[env.preview.vars]
+PREVIEW_MODE = "1"
+VAPID_PUBLIC_KEY = "BCSs4CepsdqlPHegcw4Q7_Mf_zx0bTH37BU9mWVafFi8dOGoLLgFdeT-M4jrPvY1sisJG7WUtJOzvhb3-eC61B0"

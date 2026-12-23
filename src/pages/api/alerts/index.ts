@@ -8,6 +8,7 @@ import {
   sendTestPush,
   upsertPushSubscription,
 } from '@/lib/push';
+import { isPreviewMode } from '@/lib/preview';
 
 // The Worker POSTs to subscription endpoints, so only accept real push services.
 const PUSH_SERVICE_HOST = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)$/;
@@ -72,7 +73,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const input = { endpoint, p256dh, auth, city: city.name, lat: city.lat, lon: city.lon, radiusMiles, minMagnitude };
   try {
     const { isNew } = await upsertPushSubscription(env.DB, input);
-    if (isNew) {
+    if (isNew && !isPreviewMode(env, new URL(request.url).hostname)) {
       ctx.waitUntil(sendTestPush(env, input).catch((err) => console.error('[api/alerts] test push failed:', err)));
     }
     return Response.json({ ok: true, isNew, city: city.name, radiusMiles, minMagnitude }, { status: isNew ? 201 : 200 });
