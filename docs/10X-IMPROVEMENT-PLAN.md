@@ -932,6 +932,8 @@ Phase 4 exit checklist:
   Workers forbid). Verify: Facebook Sharing Debugger / X card on a live event.
 - [~] Add copy-link and native-share actions (`ShareEarthquake` island on
   `/earthquake/:id`; native share attaches the square card where supported).
+  The quake pop-up now uses the same logic (`use-share-quake.ts`) with an always-visible share
+  button; before, its shares carried no card and were not tracked (`source: popup`).
 - [ ] Add embeddable or social-ready local summaries where appropriate.
 - [~] Track share completion and referred activation (`share_started`/`share_completed` with `method`; referred activation not yet).
 - [ ] Prepare a significant-event operating checklist.
@@ -1120,6 +1122,11 @@ Also fixed while getting `astro check` to zero errors (verify after deploy):
   (X, outside click, Esc, Back) returns to the page underneath. Map pins still use
   the in-map popup.
 - `/earthquake/[id]` showed fixed units regardless of the miles/km preference.
+- Quake pop-up rebuilt: full screen on phones, "Did you feel it?" and comments ahead of the stats,
+  and stats in plain English (`src/lib/quake-facts.ts`) in place of TNT, USGS significance and raw
+  coordinates. Nearby quakes never showed on the Live tab because the pop-up got the History-only list.
+- iPhones zoomed the page into any field under 16px (city search focuses itself) and stayed zoomed;
+  fields are now 16px on touch devices.
 
 ---
 

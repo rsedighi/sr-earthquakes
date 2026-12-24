@@ -667,7 +667,6 @@ export function HistoricalSwarms({ earthquakes, className = '' }: HistoricalSwar
         <EarthquakeDetailModal
           earthquake={selectedEarthquake}
           onClose={closeEarthquake}
-          breadcrumb={selectedEpisode ? `${format(selectedEpisode.startTime, 'MMM d')} – ${format(selectedEpisode.endTime, 'MMM d')} Episode` : 'Historical Swarms'}
           allEarthquakes={earthquakes}
         />
       )}

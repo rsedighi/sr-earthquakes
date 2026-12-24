@@ -188,6 +188,12 @@ export function Dashboard({ historicalSummary, initialTab = 'live', initialFeed 
     return merged.sort((a, b) => b.timestamp - a.timestamp);
   }, [recentQuakes, historicalQuakes]);
 
+  // History only loads on its own tabs; the live week is always here.
+  const popupQuakes = useMemo(() => {
+    const byId = new Map([...allHistoricalQuakes, ...realtimeQuakes].map((eq) => [eq.id, eq]));
+    return [...byId.values()];
+  }, [allHistoricalQuakes, realtimeQuakes]);
+
   // --- Derived metrics ---
   const currentSwarm = useMemo(() => {
     const sanRamonRecent = realtimeQuakes.filter(eq => eq.region === 'san-ramon');
@@ -749,8 +755,7 @@ export function Dashboard({ historicalSummary, initialTab = 'live', initialFeed 
         <EarthquakeDetailModal
           earthquake={detailEarthquake}
           onClose={closeDetail}
-          breadcrumb="Recent Earthquakes"
-          allEarthquakes={allHistoricalQuakes}
+          allEarthquakes={popupQuakes}
         />
       )}
     </div>

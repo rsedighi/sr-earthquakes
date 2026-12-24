@@ -256,7 +256,6 @@ export function MyNeighborhood({ historicalEarthquakes, isLoadingHistorical = fa
         <EarthquakeDetailModal
           earthquake={selectedEarthquake}
           onClose={closeEarthquake}
-          breadcrumb="My Neighborhood"
           allEarthquakes={historicalEarthquakes}
         />
       )}

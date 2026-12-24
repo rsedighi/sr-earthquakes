@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Check, Copy, Download, Share2 } from 'lucide-react';
-import { trackAction } from '@/lib/telemetry';
+import { useShareQuake, type ShareMethod } from '@/hooks/use-share-quake';
 import { UnitProvider, useUnits } from '@/lib/unit-context';
-import { earthquakeShareCopy, shareCardUrl } from '@/lib/share-copy';
+import { shareCardUrl } from '@/lib/share-copy';
 
 interface ShareEarthquakeProps {
   id: string;
@@ -13,8 +13,6 @@ interface ShareEarthquakeProps {
   place: string;
   timestamp: number;
 }
-
-type Method = 'native' | 'x' | 'facebook' | 'nextdoor' | 'copy' | 'download';
 
 function XIcon() {
   return (
@@ -50,50 +48,17 @@ export function ShareEarthquake(props: ShareEarthquakeProps) {
   );
 }
 
+const LINK_STYLE: Partial<Record<ShareMethod, { className: string; icon: ReactNode }>> = {
+  x: { className: 'bg-black hover:bg-neutral-800 border border-white/15', icon: <XIcon /> },
+  facebook: { className: 'bg-[#1877F2] hover:bg-[#1864D9]', icon: <FacebookIcon /> },
+  nextdoor: { className: 'bg-[#00B246] hover:bg-[#009E3E]', icon: <NextdoorIcon /> },
+};
+
 function ShareEarthquakeCard({ id, url, magnitude, place, timestamp }: ShareEarthquakeProps) {
-  const [copied, setCopied] = useState(false);
   const { unitSystem } = useUnits();
-  const { title, text } = earthquakeShareCopy({ magnitude, place, timestamp }, unitSystem);
+  const { title, copied, share, copyLink, links, track } = useShareQuake({ id, url, magnitude, place, timestamp, source: 'earthquake' });
   const imageUrl = shareCardUrl(id, { unitSystem });
   const squareUrl = shareCardUrl(id, { square: true, unitSystem });
-  const enc = encodeURIComponent;
-
-  const track = (method: Method, completed = false) =>
-    trackAction(completed ? 'share_completed' : 'share_started', { method, source: 'earthquake' });
-
-  const copy = async (value: string) => {
-    await navigator.clipboard.writeText(value);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const nativeShare = async () => {
-    track('native');
-    try {
-      if (!navigator.share) throw new Error('unsupported');
-      // Attach the card itself where supported (iOS/Android) so it shows in Messages, Instagram, etc.
-      const payload: ShareData = { title, text, url };
-      try {
-        const blob = await fetch(squareUrl).then((r) => (r.ok ? r.blob() : Promise.reject()));
-        const file = new File([blob], `earthquake-${id}.png`, { type: 'image/png' });
-        if (navigator.canShare?.({ files: [file] })) payload.files = [file];
-      } catch {
-        // link-only share still unfurls via og:image
-      }
-      await navigator.share(payload);
-      track('native', true);
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') return;
-      await copy(`${text} ${url}`);
-      track('copy', true);
-    }
-  };
-
-  const links: Array<{ method: Method; href: string; label: string; className: string; icon: ReactNode }> = [
-    { method: 'x', href: `https://twitter.com/intent/tweet?text=${enc(text)}&url=${enc(url)}`, label: 'Share on X', className: 'bg-black hover:bg-neutral-800 border border-white/15', icon: <XIcon /> },
-    { method: 'facebook', href: `https://www.facebook.com/sharer/sharer.php?u=${enc(url)}`, label: 'Share on Facebook', className: 'bg-[#1877F2] hover:bg-[#1864D9]', icon: <FacebookIcon /> },
-    { method: 'nextdoor', href: `https://nextdoor.com/share/?url=${enc(url)}&title=${enc(title)}`, label: 'Share on Nextdoor', className: 'bg-[#00B246] hover:bg-[#009E3E]', icon: <NextdoorIcon /> },
-  ];
 
   return (
     <section className="rounded-2xl border border-white/10 bg-gradient-to-br from-emerald-500/15 via-blue-500/10 to-purple-500/15 p-5">
@@ -106,7 +71,7 @@ function ShareEarthquakeCard({ id, url, magnitude, place, timestamp }: ShareEart
 
       <button
         type="button"
-        onClick={nativeShare}
+        onClick={() => void share()}
         className="w-full mb-4 py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:from-emerald-400 hover:via-teal-400 hover:to-cyan-400 shadow-lg shadow-emerald-500/25 transition-all active:scale-[0.98] flex items-center justify-center gap-3"
       >
         <Share2 className="w-6 h-6 text-white" />
@@ -117,11 +82,11 @@ function ShareEarthquakeCard({ id, url, magnitude, place, timestamp }: ShareEart
         <div className="flex items-center gap-2">
           {links.map((l) => (
             <a key={l.method} href={l.href} target="_blank" rel="noopener noreferrer" title={l.label} aria-label={l.label}
-              onClick={() => track(l.method, true)} className={`p-2.5 rounded-lg text-white transition-colors ${l.className}`}>
-              {l.icon}
+              onClick={() => track(l.method, true)} className={`p-2.5 rounded-lg text-white transition-colors ${LINK_STYLE[l.method]?.className}`}>
+              {LINK_STYLE[l.method]?.icon}
             </a>
           ))}
-          <button type="button" onClick={async () => { await copy(url); track('copy', true); }}
+          <button type="button" onClick={() => void copyLink()}
             className={`p-2.5 rounded-lg flex items-center gap-2 transition-colors ${copied ? 'bg-green-500/20 text-green-400' : 'bg-white/10 hover:bg-white/20 text-neutral-200'}`}>
             {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
             <span className="text-xs font-medium">{copied ? 'Copied!' : 'Copy link'}</span>

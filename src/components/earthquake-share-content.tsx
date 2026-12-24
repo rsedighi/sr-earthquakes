@@ -526,7 +526,6 @@ export function EarthquakeShareContent({ earthquake }: EarthquakeShareContentPro
           </div>
           <CommentThread 
             earthquakeId={earthquake.id}
-            earthquakePlace={earthquake.place}
           />
           
           {/* All reports link */}
