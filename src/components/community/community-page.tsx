@@ -172,8 +172,7 @@ function QuakeView({ quake, data, now, onSelect }: { quake: CommunityQuake; data
   const { unitSystem } = useUnits();
   const { reports, add } = useQuakeReports(quake.id, data.reports);
   const summary = useMemo(() => summarizeReports(reports), [reports]);
-  const total = summary.felt + summary.notFelt;
-  const unplaced = total - summary.areas.reduce((n, a) => n + a.felt + a.notFelt, 0);
+  const unplaced = summary.felt - summary.areas.reduce((n, a) => n + a.felt, 0);
 
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-14">
@@ -198,7 +197,8 @@ function QuakeView({ quake, data, now, onSelect }: { quake: CommunityQuake; data
                 {summary.felt} {summary.felt === 1 ? 'person' : 'people'} felt this
                 {summary.notFelt > 0 && <span className="font-normal text-neutral-300">, {summary.notFelt} didn&apos;t</span>}
               </>
-            ) : now - quake.timestamp < 3_600_000 ? 'Just happened. Be the first to say what it was like.'
+            ) : summary.notFelt > 0 ? `${summary.notFelt} ${summary.notFelt === 1 ? 'person' : 'people'} didn't feel this. No one has said they did.`
+              : now - quake.timestamp < 3_600_000 ? 'Just happened. Be the first to say what it was like.'
               : 'No one has said they felt this one. Did you?'}
           </p>
           <StrengthBar summary={summary} />
@@ -224,7 +224,7 @@ function QuakeView({ quake, data, now, onSelect }: { quake: CommunityQuake; data
           <FeltMap quake={quake} areas={summary.areas} className="h-60 sm:h-80" />
           <p className="mt-2 text-xs text-neutral-400">
             White dot: epicenter. Circles: reports by city, colored by how strong it felt.{' '}
-            {summary.areas.length > 0 ? unplaced > 0 && `${unplaced} of ${total} reports didn't name a city.` : 'None have named a city yet.'}
+            {summary.areas.length > 0 ? unplaced > 0 && `${unplaced} of ${summary.felt} reports didn't name a city.` : 'None have named a city yet.'}
             {' '}These are personal accounts, not instrument readings.
           </p>
         </div>

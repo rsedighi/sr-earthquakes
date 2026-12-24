@@ -29,8 +29,8 @@ export function CommentThread({ earthquakeId }: { earthquakeId: string; earthqua
       )}
       {status === 'ready' && (
         <>
-          {summary.felt > 0 && (
-            <p className="text-sm font-medium text-white">{summary.felt} {summary.felt === 1 ? 'person' : 'people'} felt this</p>
+          {summary.felt + summary.notFelt > 0 && (
+            <p className="text-sm font-medium text-white">{summary.felt} felt this, {summary.notFelt} didn&apos;t</p>
           )}
           <ReportList reports={reports} now={now} onPosted={add} />
         </>

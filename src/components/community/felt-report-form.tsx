@@ -9,8 +9,6 @@ import { trackAction } from '@/lib/telemetry';
 
 interface FeltReportFormProps {
   earthquakeId: string;
-  /** Skips the strength question when the person already said they didn't feel it. */
-  didNotFeel?: boolean;
   source: string;
   onSubmitted: (report: FeltReport) => void;
   onCancel?: () => void;
@@ -18,19 +16,17 @@ interface FeltReportFormProps {
 
 // Specific questions get real answers; "Any comments?" gets silence.
 const FELT_PROMPTS = ['What moved or made noise?', 'What were you doing?', 'How long did it last?', 'Jolt or roll?'];
-const NOT_FELT_PROMPTS = ['What were you doing?', 'Did anyone near you feel it?'];
 
 const FIELD = 'w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2.5 text-base sm:text-sm text-white placeholder:text-neutral-500 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400';
 
-export function FeltReportForm({ earthquakeId, didNotFeel = false, source, onSubmitted, onCancel }: FeltReportFormProps) {
+export function FeltReportForm({ earthquakeId, source, onSubmitted, onCancel }: FeltReportFormProps) {
   const id = useId();
   const { myCity } = useMyCity([]);
   const [intensity, setIntensity] = useState<number | null>(null);
   const [area, setArea] = useState('');
   const [note, setNote] = useState('');
   const [name, setName] = useState('');
-  const prompts = didNotFeel ? NOT_FELT_PROMPTS : FELT_PROMPTS;
-  const [question, setQuestion] = useState(prompts[0]);
+  const [question, setQuestion] = useState(FELT_PROMPTS[0]);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -45,7 +41,7 @@ export function FeltReportForm({ earthquakeId, didNotFeel = false, source, onSub
     if (myCity) setArea((current) => current || myCity.cityName);
   }, [myCity]);
 
-  const level = didNotFeel ? NOT_FELT : intensity;
+  const level = intensity;
 
   const locate = () => {
     if (!navigator.geolocation) {
@@ -81,7 +77,7 @@ export function FeltReportForm({ earthquakeId, didNotFeel = false, source, onSub
           author: name,
           content: note.trim() || defaultReportText(level),
           location: area || undefined,
-          feltIt: level > NOT_FELT,
+          feltIt: true,
           intensity: level,
         },
         source,
@@ -96,7 +92,6 @@ export function FeltReportForm({ earthquakeId, didNotFeel = false, source, onSub
 
   return (
     <form onSubmit={submit} className="space-y-5">
-      {!didNotFeel && (
         <fieldset>
           <legend className="mb-2 text-sm font-medium text-white">How strong was it where you were?</legend>
           <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
@@ -115,7 +110,6 @@ export function FeltReportForm({ earthquakeId, didNotFeel = false, source, onSub
           </div>
           <p className="mt-2 text-sm text-neutral-300" aria-live="polite">{intensityInfo(intensity)?.description ?? 'Pick the closest match.'}</p>
         </fieldset>
-      )}
 
       {level && (
         <>
@@ -132,7 +126,7 @@ export function FeltReportForm({ earthquakeId, didNotFeel = false, source, onSub
             />
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <span className="text-xs text-neutral-400">Or answer:</span>
-              {prompts.filter((p) => p !== question).map((p) => (
+              {FELT_PROMPTS.filter((p) => p !== question).map((p) => (
                 <button key={p} type="button" onClick={() => setQuestion(p)} className="min-h-9 rounded-full border border-white/15 px-3 text-xs text-neutral-200 hover:border-white/40">{p}</button>
               ))}
             </div>

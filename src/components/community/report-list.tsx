@@ -49,8 +49,9 @@ export function ReportList({ reports, now, onPosted }: ReportListProps) {
     for (const r of reports) {
       if (r.parentId) replies.set(r.parentId, [r, ...(replies.get(r.parentId) ?? [])]); // oldest first
     }
-    const top = reports.filter((r) => !r.parentId);
     const isSilent = (r: FeltReport) => isDefaultReportText(r.content) && !replies.has(r.id);
+    // "I didn't feel it" taps are already in the headline count.
+    const top = reports.filter((r) => !r.parentId && !(r.intensity === NOT_FELT && isSilent(r)));
     return { told: top.filter((r) => !isSilent(r)), silent: top.filter(isSilent), replies };
   }, [reports]);
 

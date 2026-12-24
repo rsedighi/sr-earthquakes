@@ -60,8 +60,10 @@ interface QuakeRow {
 }
 
 const QUAKE_COLUMNS = 'e.id, e.magnitude, e.place, e.time_ms, e.latitude, e.longitude, e.depth';
-const REPORT_COLUMNS = `(SELECT COUNT(*) FROM comments c WHERE c.earthquake_id = e.id AND c.parent_id IS NULL AND c.hidden = 0) AS reports,
-  (SELECT MAX(created_at) FROM comments c WHERE c.earthquake_id = e.id AND c.parent_id IS NULL AND c.hidden = 0) AS last_report_at`;
+// "I didn't feel it" is a one-tap tally: shown on its quake, but it never makes a quake look talked about.
+const NOT_TALLY = '(c.intensity IS NULL OR c.intensity > 1)';
+const REPORT_COLUMNS = `(SELECT COUNT(*) FROM comments c WHERE c.earthquake_id = e.id AND c.parent_id IS NULL AND c.hidden = 0 AND ${NOT_TALLY}) AS reports,
+  (SELECT MAX(created_at) FROM comments c WHERE c.earthquake_id = e.id AND c.parent_id IS NULL AND c.hidden = 0 AND ${NOT_TALLY}) AS last_report_at`;
 
 function toQuake(r: QuakeRow): CommunityQuake {
   return {
@@ -123,14 +125,14 @@ export async function getCommunityOverview(db: D1Database, requestedId?: string 
                 WHERE e.time_ms >= ? ORDER BY e.time_ms DESC LIMIT 200`).bind(now - 7 * DAY),
     db.prepare(`SELECT ${QUAKE_COLUMNS}, COUNT(*) AS reports, MAX(c.created_at) AS last_report_at
                 FROM comments c JOIN earthquakes e ON e.id = c.earthquake_id
-                WHERE c.created_at >= ? AND c.parent_id IS NULL AND c.hidden = 0
+                WHERE c.created_at >= ? AND c.parent_id IS NULL AND c.hidden = 0 AND ${NOT_TALLY}
                 GROUP BY e.id ORDER BY e.time_ms DESC LIMIT 100`).bind(now - 30 * DAY),
     db.prepare(`SELECT c.*, e.magnitude, e.place, e.time_ms
                 FROM comments c JOIN earthquakes e ON e.id = c.earthquake_id
-                WHERE c.parent_id IS NULL AND c.hidden = 0
+                WHERE c.parent_id IS NULL AND c.hidden = 0 AND ${NOT_TALLY}
                 ORDER BY c.created_at DESC LIMIT 60`),
     db.prepare('SELECT COUNT(*) AS n FROM earthquakes WHERE time_ms >= ?').bind(now - 7 * DAY),
-    db.prepare('SELECT COUNT(*) AS n FROM comments WHERE created_at >= ? AND parent_id IS NULL AND hidden = 0').bind(now - 7 * DAY),
+    db.prepare(`SELECT COUNT(*) AS n FROM comments c WHERE c.created_at >= ? AND c.parent_id IS NULL AND c.hidden = 0 AND ${NOT_TALLY}`).bind(now - 7 * DAY),
   ]);
 
   const recent = mergeDuplicates((recentRows.results as unknown as QuakeRow[]).map(toQuake));
