@@ -28,7 +28,7 @@ const PRIMARY_NAV = [
   { id: 'live', label: 'Live', href: '/', icon: Activity },
   { id: 'neighborhood', label: 'My Area', href: '/my-area', icon: MapPin },
   { id: 'history', label: 'History', href: '/history', icon: History },
-  { id: 'community', label: 'Discuss', href: '/community', icon: MessageCircle },
+  { id: 'community', label: 'Reports', href: '/community', icon: MessageCircle },
 ] as const;
 
 // Secondary navigation items (desktop only)

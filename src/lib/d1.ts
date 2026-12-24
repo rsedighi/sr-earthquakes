@@ -2,6 +2,8 @@
  * D1 query helpers — replaces lib/mongodb.ts
  * All functions accept a D1Database binding (from Astro.locals.runtime.env.DB)
  */
+import { publicArea } from './felt';
+
 function uuid(): string {
   return crypto.randomUUID();
 }
@@ -25,6 +27,8 @@ export interface Comment {
   likes: number;
   location: string | null;
   feltIt: boolean;
+  /** Shaking strength 1–6 (see FELT_INTENSITIES); null for plain comments. */
+  intensity: number | null;
 }
 
 export interface ForumThread {
@@ -135,7 +139,7 @@ export interface Lead {
 // ── Row → domain mappers ──────────────────────────────────────────────────────
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function rowToComment(r: any): Comment {
+export function rowToComment(r: any): Comment {
   return {
     id: r.id,
     earthquakeId: r.earthquake_id,
@@ -145,8 +149,9 @@ function rowToComment(r: any): Comment {
     createdAt: r.created_at,
     updatedAt: r.updated_at ?? null,
     likes: r.likes,
-    location: r.location ?? null,
+    location: publicArea(r.location),
     feltIt: r.felt_it === 1,
+    intensity: r.intensity ?? null,
   };
 }
 
@@ -223,7 +228,7 @@ function slugify(title: string): string {
 
 export async function getComments(db: D1Database, earthquakeId: string): Promise<Comment[]> {
   const { results } = await db
-    .prepare('SELECT * FROM comments WHERE earthquake_id = ? ORDER BY created_at DESC')
+    .prepare('SELECT * FROM comments WHERE earthquake_id = ? AND hidden = 0 ORDER BY created_at DESC')
     .bind(earthquakeId)
     .all();
   return results.map(rowToComment);
@@ -236,26 +241,39 @@ export async function createComment(db: D1Database, data: {
   content: string;
   location?: string;
   feltIt?: boolean;
+  intensity?: number;
 }): Promise<Comment> {
   const id = uuid();
   const now = Date.now();
   await db
     .prepare(
-      `INSERT INTO comments (id, earthquake_id, parent_id, author, content, created_at, likes, location, felt_it)
-       VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)`
+      `INSERT INTO comments (id, earthquake_id, parent_id, author, content, created_at, likes, location, felt_it, intensity)
+       VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`
     )
-    .bind(id, data.earthquakeId, data.parentId ?? null, data.author, data.content, now, data.location ?? null, data.feltIt ? 1 : 0)
+    .bind(id, data.earthquakeId, data.parentId ?? null, data.author, data.content, now, data.location ?? null, data.feltIt ? 1 : 0, data.intensity ?? null)
     .run();
-  return { id, earthquakeId: data.earthquakeId, parentId: data.parentId ?? null, author: data.author, content: data.content, createdAt: now, updatedAt: null, likes: 0, location: data.location ?? null, feltIt: data.feltIt ?? false };
+  return { id, earthquakeId: data.earthquakeId, parentId: data.parentId ?? null, author: data.author, content: data.content, createdAt: now, updatedAt: null, likes: 0, location: data.location ?? null, feltIt: data.feltIt ?? false, intensity: data.intensity ?? null };
 }
 
 export async function likeComment(db: D1Database, commentId: string): Promise<void> {
   await db.prepare('UPDATE comments SET likes = likes + 1 WHERE id = ?').bind(commentId).run();
 }
 
+// Flags from different people needed before a comment is hidden.
+const FLAGS_TO_HIDE = 3;
+
+export async function flagComment(db: D1Database, commentId: string, ipHash: string): Promise<void> {
+  await db.batch([
+    db.prepare('INSERT OR IGNORE INTO comment_flags (comment_id, ip_hash, created_at) SELECT id, ?, ? FROM comments WHERE id = ?')
+      .bind(ipHash, Date.now(), commentId),
+    db.prepare('UPDATE comments SET hidden = 1 WHERE id = ? AND (SELECT COUNT(*) FROM comment_flags WHERE comment_id = ?) >= ?')
+      .bind(commentId, commentId, FLAGS_TO_HIDE),
+  ]);
+}
+
 export async function getCommentCount(db: D1Database, earthquakeId: string): Promise<number> {
   const row = await db
-    .prepare('SELECT COUNT(*) as cnt FROM comments WHERE earthquake_id = ?')
+    .prepare('SELECT COUNT(*) as cnt FROM comments WHERE earthquake_id = ? AND hidden = 0')
     .bind(earthquakeId)
     .first<{ cnt: number }>();
   return row?.cnt ?? 0;
@@ -265,7 +283,7 @@ export async function getCommentCountsBatch(db: D1Database, earthquakeIds: strin
   if (!earthquakeIds.length) return {};
   const placeholders = earthquakeIds.map(() => '?').join(',');
   const { results } = await db
-    .prepare(`SELECT earthquake_id, COUNT(*) as cnt FROM comments WHERE earthquake_id IN (${placeholders}) GROUP BY earthquake_id`)
+    .prepare(`SELECT earthquake_id, COUNT(*) as cnt FROM comments WHERE earthquake_id IN (${placeholders}) AND hidden = 0 GROUP BY earthquake_id`)
     .bind(...earthquakeIds)
     .all<{ earthquake_id: string; cnt: number }>();
   return Object.fromEntries(results.map(r => [r.earthquake_id, r.cnt]));
@@ -273,7 +291,7 @@ export async function getCommentCountsBatch(db: D1Database, earthquakeIds: strin
 
 export async function getRecentComments(db: D1Database, limit = 50): Promise<Comment[]> {
   const { results } = await db
-    .prepare('SELECT * FROM comments ORDER BY created_at DESC LIMIT ?')
+    .prepare('SELECT * FROM comments WHERE hidden = 0 ORDER BY created_at DESC LIMIT ?')
     .bind(limit)
     .all();
   return results.map(rowToComment);

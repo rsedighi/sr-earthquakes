@@ -25,7 +25,7 @@ import { getLocationContext } from '@/lib/regions';
 import { getMagnitudeColor, getMagnitudeLabel } from '@/lib/analysis';
 import { formatDepth, formatRadius, getDepthDescription } from '@/lib/units';
 import { useUnits } from '@/lib/unit-context';
-import { CommunityWidget } from '@/components/bay-tremor-community';
+import { CommunityWidget } from '@/components/community/community-widget';
 import { AffiliateShowcase } from '@/components/affiliate-recommendations';
 import type { ExperienceMode, MagnitudeFilter, HotspotRegion, HistoricalSummary, MyCityData, MyCityStatsData } from './types';
 import { deduplicateEarthquakes } from './utils';

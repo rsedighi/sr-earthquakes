@@ -870,7 +870,7 @@ Acceptance criteria:
 - [ ] Define significant-event thresholds by location and magnitude.
 - [ ] Prioritize "Did you feel it?" after relevant events.
 - [~] Make event pages easily shareable with accurate metadata (per-event `og:image`, see 5.3).
-- [ ] Show community reports without overstating anecdotal data.
+- [~] Show community reports without overstating anecdotal data (`/community`).
 - [ ] Invite users to save the affected area after reporting.
 - [ ] Track alert -> event view -> felt report -> activation.
 
@@ -934,10 +934,13 @@ Phase 4 exit checklist:
 
 ## 5.4 Build community value carefully
 
-- [ ] Improve felt-report completion and moderation.
-- [ ] Show report count and intensity summaries with appropriate caveats.
-- [ ] Add anti-spam/rate limiting.
-- [ ] Link contributors back to saved-area activation.
+- [~] Improve felt-report completion and moderation. One short form everywhere (`felt-report-form.tsx`);
+  "Report abuse" hides a comment after three people flag it. Needs an admin review view.
+- [~] Show report count and intensity summaries with appropriate caveats. `/community` leads with the
+  current quake: counts, strength breakdown, map by city, conversation. Replaced the forum UI.
+- [~] Add anti-spam/rate limiting (`POST_LIMITER`, 20 posts/min per IP).
+- [~] Link contributors back to saved-area activation (alert link after reporting).
+- [ ] Move the iPhone app from `/api/forum/*` to `/api/community` and send `intensity`, then retire the forum API and tables.
 - [ ] Measure whether community features increase retention.
 
 Phase 5 exit checklist:
@@ -1096,6 +1099,9 @@ Also fixed while getting `astro check` to zero errors (verify after deploy):
 - Community thread replies posted to `/api/forum/posts`, which does not exist, and failed
   silently; threads also loaded without their posts. The UI now uses
   `/api/forum/threads/:id/reply`, loads all posts, reads `id`, and shows posting errors.
+- `/felt-earthquake` said "Thank you" without sending the report, and the quick-report popup showed
+  success even when saving failed. Shaking strength was never stored, "Not felt" was saved as felt,
+  and the popup published coordinates (about 1 km precision). Older coordinates now display as a city.
 - `/region/:unknown` called `Astro.redirect` with status 404; now returns a 404 response.
 - Share cards were broken since the Astro migration: every page pointed `og:image`
   at a missing `/og-image.png` (served a 307) and JSON-LD at a 404 route. Fixed (5.3).

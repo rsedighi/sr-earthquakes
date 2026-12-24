@@ -17,7 +17,7 @@ export function DashboardFooter({ onShowFeedback }: FooterProps) {
             <li><Link prefetch={false} href="/" className="text-neutral-500 hover:text-white transition-colors">Live Earthquakes</Link></li>
             <li><Link prefetch={false} href="/today" className="text-neutral-500 hover:text-white transition-colors">Today&apos;s Activity</Link></li>
             <li><Link prefetch={false} href="/my-area" className="text-neutral-500 hover:text-white transition-colors">My Area</Link></li>
-            <li><Link prefetch={false} href="/community" className="text-neutral-500 hover:text-white transition-colors">Community</Link></li>
+            <li><Link prefetch={false} href="/community" className="text-neutral-500 hover:text-white transition-colors">Felt reports</Link></li>
             <li><Link prefetch={false} href="/history" className="text-neutral-500 hover:text-white transition-colors">History</Link></li>
             <li><Link prefetch={false} href="/compare" className="text-neutral-500 hover:text-white transition-colors">Compare Regions</Link></li>
             <li><Link prefetch={false} href="/learn" className="text-neutral-500 hover:text-white transition-colors">Learn</Link></li>

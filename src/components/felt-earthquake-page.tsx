@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useRealtimeEarthquakes } from '@/hooks/use-realtime-earthquakes';
 import { getMagnitudeColor } from '@/lib/analysis';
 import { BAY_AREA_LANDMARKS } from '@/lib/regions';
+import { FeltPrompt } from '@/components/community/felt-prompt';
 
 const INTENSITY_LEVELS = [
   { level: 1, label: 'Not felt', description: 'Not felt except by very few under favorable conditions', color: '#94a3b8' },
@@ -64,9 +65,6 @@ export function FeltEarthquakePage() {
   const [userLocation, setUserLocation] = useState<{ lat: number; lon: number } | null>(null);
   const [locationLoading, setLocationLoading] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
-  const [selectedIntensity, setSelectedIntensity] = useState<number | null>(null);
-  const [reportSubmitted, setReportSubmitted] = useState(false);
-  const [reportComment, setReportComment] = useState('');
   const [selectedEarthquake, setSelectedEarthquake] = useState<string | null>(null);
 
   const requestLocation = () => {
@@ -115,17 +113,6 @@ export function FeltEarthquakePage() {
     if (!userLocation) return [];
     return sortedEarthquakes.filter(eq => eq.distance !== undefined && eq.distance < 50).slice(0, 10);
   }, [sortedEarthquakes, userLocation]);
-
-  const handleSubmitReport = () => {
-    if (!selectedIntensity || !selectedEarthquake) return;
-    setReportSubmitted(true);
-    setTimeout(() => {
-      setReportSubmitted(false);
-      setSelectedIntensity(null);
-      setReportComment('');
-      setSelectedEarthquake(null);
-    }, 3000);
-  };
 
   const userCityName = userLocation ? getNearestCityName(userLocation.lat, userLocation.lon) : null;
   const displayQuakes = userLocation ? nearbyQuakes : recentFeltQuakes;
@@ -271,63 +258,16 @@ export function FeltEarthquakePage() {
           <div>
             <h2 className="text-2xl font-bold mb-4">Report What You Felt</h2>
             <div className="bg-neutral-900 rounded-xl border border-white/10 p-6">
-              {reportSubmitted ? (
-                <div className="text-center py-8">
-                  <div className="w-16 h-16 bg-emerald-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <svg className="w-8 h-8 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
-                  </div>
-                  <h3 className="text-xl font-bold text-emerald-400 mb-2">Thank You!</h3>
-                  <p className="text-neutral-400">Your report helps scientists understand earthquake effects in your area.</p>
-                </div>
-              ) : !selectedEarthquake ? (
+              {!selectedEarthquake ? (
                 <div className="text-center py-8 text-neutral-500">
                   <svg className="w-12 h-12 mx-auto mb-4 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
                   <p>Select an earthquake from the list to report what you felt.</p>
                 </div>
               ) : (
-                <>
-                  <div className="mb-6">
-                    <label className="block text-sm font-medium text-neutral-400 mb-3">How strong was the shaking?</label>
-                    <div className="grid grid-cols-5 gap-2">
-                      {INTENSITY_LEVELS.map((intensity) => (
-                        <button
-                          key={intensity.level}
-                          onClick={() => setSelectedIntensity(intensity.level)}
-                          className={`p-3 rounded-lg border transition-all ${selectedIntensity === intensity.level ? 'border-white bg-white/10' : 'border-white/10 hover:border-white/30'}`}
-                        >
-                          <div className="text-2xl font-bold mb-1" style={{ color: intensity.color }}>{intensity.level}</div>
-                          <div className="text-xs text-neutral-400">{intensity.label}</div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {selectedIntensity && (
-                    <div className="bg-white/5 rounded-lg p-4 mb-6">
-                      <div className="font-bold mb-1" style={{ color: INTENSITY_LEVELS[selectedIntensity - 1].color }}>
-                        Intensity {selectedIntensity}: {INTENSITY_LEVELS[selectedIntensity - 1].label}
-                      </div>
-                      <p className="text-sm text-neutral-400">{INTENSITY_LEVELS[selectedIntensity - 1].description}</p>
-                    </div>
-                  )}
-
-                  <textarea
-                    value={reportComment}
-                    onChange={(e) => setReportComment(e.target.value)}
-                    placeholder="Describe what you experienced (optional)..."
-                    className="w-full bg-white/5 border border-white/10 rounded-lg px-4 py-3 text-white placeholder-neutral-500 focus:outline-none focus:border-white/30 resize-none mb-4"
-                    rows={3}
-                  />
-
-                  <button
-                    onClick={handleSubmitReport}
-                    disabled={!selectedIntensity}
-                    className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-500/50 disabled:cursor-not-allowed rounded-xl font-semibold transition-colors"
-                  >
-                    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-                    Submit Report
-                  </button>
-                </>
+                <div className="space-y-4">
+                  <FeltPrompt key={selectedEarthquake} earthquakeId={selectedEarthquake} source="felt_page" onReported={() => {}} />
+                  <a href={`/community?quake=${selectedEarthquake}`} className="inline-block text-sm text-amber-300 hover:text-amber-200">See what others felt</a>
+                </div>
               )}
             </div>
           </div>
@@ -367,7 +307,7 @@ export function FeltEarthquakePage() {
         <section className="bg-neutral-900 rounded-xl p-6 border border-white/10 mb-8">
           <h2 className="text-2xl font-bold mb-4">Just Felt an Earthquake in the Bay Area?</h2>
           <p className="text-neutral-300 mb-4">If you just felt shaking in San Francisco, Oakland, San Jose, or anywhere in the Bay Area, you're in the right place. The Bay Area sits along the <a href="/san-andreas-fault" className="text-blue-400 hover:text-blue-300">San Andreas Fault</a> and <a href="/hayward-fault" className="text-blue-400 hover:text-blue-300">Hayward Fault</a>, making earthquakes a regular occurrence.</p>
-          <p className="text-neutral-300">Your reports help USGS scientists better understand how earthquakes affect different areas and improve hazard assessments.</p>
+          <p className="text-neutral-300">Your report is shared here with other Bay Area residents. To contribute to official science as well, file a report with the USGS "Did You Feel It?" program.</p>
         </section>
 
         {/* Related Links */}

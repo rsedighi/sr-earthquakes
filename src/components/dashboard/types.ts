@@ -11,7 +11,6 @@ export const TAB_ROUTES: Record<TabId, string> = {
   learn: '/learn',
 };
 
-export type ForumCategory = 'earthquake' | 'general' | 'neighborhood' | 'preparedness' | 'science';
 
 export type TimeFilter = 'hour' | '6hours' | 'today' | 'week' | null;
 
@@ -63,8 +62,6 @@ export interface DashboardProps {
   historicalSummary: HistoricalSummary | null;
   initialTab?: TabId;
   initialFeed?: EarthquakeFeedSnapshot;
-  forumCategory?: ForumCategory;
-  forumThread?: string;
 }
 
 export interface HotspotRegion {

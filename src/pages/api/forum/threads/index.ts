@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { rateLimited } from '@/lib/abuse';
 import {
   getForumThreads,
   createForumThread,
@@ -51,6 +52,8 @@ export const GET: APIRoute = async ({ request, locals }) => {
 // POST /api/forum/threads
 export const POST: APIRoute = async ({ request, locals }) => {
   const { env } = locals.runtime;
+  const limited = await rateLimited(env, request);
+  if (limited) return limited;
 
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch {
