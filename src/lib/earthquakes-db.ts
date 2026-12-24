@@ -51,7 +51,7 @@ function rowToEarthquake(r: EarthquakeRow): Earthquake {
   };
 }
 
-function isInBayArea(lat: number, lon: number): boolean {
+export function isInBayArea(lat: number, lon: number): boolean {
   return (
     lat >= BAY_AREA_BOUNDS.minLat && lat <= BAY_AREA_BOUNDS.maxLat &&
     lon >= BAY_AREA_BOUNDS.minLon && lon <= BAY_AREA_BOUNDS.maxLon
