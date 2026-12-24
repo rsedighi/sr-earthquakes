@@ -37,6 +37,8 @@ export interface CommunityOverview {
   reports: Comment[];
   /** Other quakes around the selected one, when it is part of a cluster. */
   cluster: { count: number; maxMagnitude: number; radiusKm: number; days: number } | null;
+  /** Everything noticeable in the last two days, newest first, for picking the one you felt. */
+  recent: CommunityQuake[];
   /** Recently reported quakes, newest first. */
   quakes: CommunityQuake[];
   /** Most reported in the last 30 days. */
@@ -148,6 +150,13 @@ export async function getCommunityOverview(db: D1Database, requestedId?: string 
     selected: selected ?? null,
     reports,
     cluster,
+    recent: recent
+      .filter((q) => {
+        // During a swarm, small quakes nobody noticed must not crowd out the ones people felt.
+        const hours = (now - q.timestamp) / HOUR;
+        return hours < 48 && (q.reports > 0 || q.magnitude >= 2.5 || (hours < 12 && q.magnitude >= 2) || hours < 1);
+      })
+      .slice(0, 12),
     quakes: reported.slice(0, 6),
     mostReported: [...reported].sort((a, b) => b.reports - a.reports).slice(0, 5),
     feed: (feedRows.results as Array<Record<string, unknown>>).map((r) => ({

@@ -11,6 +11,16 @@ export function timeAgo(timestamp: number, now: number): string {
   return formatDistance(timestamp, now, { addSuffix: true });
 }
 
+/** Clock time in the Bay Area, with the day when it wasn't today: "3:23 PM", "Tue 3:23 PM". */
+export function clockTime(timestamp: number, now: number): string {
+  const format = (options: Intl.DateTimeFormatOptions, at = timestamp) =>
+    new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', ...options }).format(at).replace(/\u202f/g, ' ');
+  const time = format({ hour: 'numeric', minute: '2-digit' });
+  const date: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
+  if (format(date) === format(date, now)) return time;
+  return now - timestamp < 6 * 86_400_000 ? `${format({ weekday: 'short' })} ${time}` : `${format(date)}, ${time}`;
+}
+
 /** "Light shaking" with its scale color; nothing for plain comments. */
 export function StrengthTag({ report }: { report: FeltReport }) {
   const info = intensityInfo(report.intensity);
@@ -29,10 +39,11 @@ interface ReportListProps {
   onPosted: (reply: FeltReport) => void;
 }
 
+const FIRST_PAGE = 5; // keeps the map within reach on a phone
 const PAGE = 15;
 
 export function ReportList({ reports, now, onPosted }: ReportListProps) {
-  const [visible, setVisible] = useState(PAGE);
+  const [visible, setVisible] = useState(FIRST_PAGE);
   const { told, silent, replies } = useMemo(() => {
     const replies = new Map<string, FeltReport[]>();
     for (const r of reports) {
@@ -44,7 +55,7 @@ export function ReportList({ reports, now, onPosted }: ReportListProps) {
   }, [reports]);
 
   if (told.length === 0 && silent.length === 0) {
-    return <p className="py-6 text-sm text-neutral-400">No reports yet. If you noticed anything, yours will be the first.</p>;
+    return <p className="py-6 text-sm text-neutral-400">Nothing shared yet. Even a small rattle is worth a line.</p>;
   }
 
   return (

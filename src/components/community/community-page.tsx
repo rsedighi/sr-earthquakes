@@ -12,7 +12,7 @@ import { trackAction } from '@/lib/telemetry';
 import { UnitProvider, useUnits } from '@/lib/unit-context';
 import { formatDistance, formatPlaceDistance } from '@/lib/units';
 import { FeltPrompt } from './felt-prompt';
-import { ReportList, StrengthTag, timeAgo } from './report-list';
+import { ReportList, StrengthTag, clockTime, timeAgo } from './report-list';
 
 const FeltMap = dynamic(() => import('./felt-map'), {
   ssr: false,
@@ -20,7 +20,6 @@ const FeltMap = dynamic(() => import('./felt-map'), {
 });
 
 const REFRESH_MS = 60_000;
-const NEWS_MS = 6 * 3_600_000;
 const NEARBY_KM = 25;
 
 export function CommunityPage({ initial }: { initial: CommunityOverview }) {
@@ -87,12 +86,13 @@ function Community({ initial }: { initial: CommunityOverview }) {
   };
 
   const { featured, selected } = data;
+  // Only for a quake that struck while the page was open; the picker covers the rest.
   const newer = featured && selected && !selected.ids.includes(featured.id)
-    && featured.timestamp > selected.timestamp && now - featured.timestamp < NEWS_MS ? featured : null;
+    && featured.timestamp > initial.generatedAt - REFRESH_MS && featured.id !== initial.featured?.id ? featured : null;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:py-10">
-      <header className="mb-6 sm:mb-8">
+      <header className="mb-5 sm:mb-6">
         <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">Did you feel that?</h1>
         <p className="mt-2 max-w-[60ch] text-neutral-300">What people around the Bay Area felt, quake by quake.</p>
       </header>
@@ -105,10 +105,12 @@ function Community({ initial }: { initial: CommunityOverview }) {
 
       {newer && (
         <button onClick={() => select(newer.id)} className="mb-4 flex min-h-11 w-full items-center justify-between gap-3 rounded-lg bg-white/10 px-4 py-2 text-left text-sm text-white hover:bg-white/15">
-          <span>There&apos;s a newer quake: M{newer.magnitude.toFixed(1)}, <Place place={newer.place} /></span>
+          <span>Another quake just struck: M{newer.magnitude.toFixed(1)}, <Place place={newer.place} /></span>
           <span className="shrink-0 font-medium text-amber-300">Show it</span>
         </button>
       )}
+
+      {data.selected && <QuakePicker quakes={data.recent} selected={data.selected} now={now} onSelect={select} />}
 
       {data.selected ? (
         <QuakeView key={data.selected.id} quake={data.selected} data={data} now={now} onSelect={select} />
@@ -116,6 +118,48 @@ function Community({ initial }: { initial: CommunityOverview }) {
         <p className="text-neutral-300">No quakes on record this week. When the ground moves, reports will show up here.</p>
       )}
     </div>
+  );
+}
+
+/** Quakes close together are easy to mix up, so people can switch by clock time. */
+function QuakePicker({ quakes, selected, now, onSelect }: { quakes: CommunityQuake[]; selected: CommunityQuake; now: number; onSelect: (id: string) => void }) {
+  const list = useRef<HTMLUListElement>(null);
+  // Keep the chosen quake in view without moving the page.
+  useEffect(() => {
+    const row = list.current;
+    const item = row?.querySelector<HTMLElement>('[aria-pressed="true"]')?.parentElement;
+    if (!row || !item) return;
+    const { left, right } = item.getBoundingClientRect();
+    const box = row.getBoundingClientRect();
+    if (left < box.left || right > box.right) row.scrollLeft += left - box.left - 16;
+  }, [selected.id]);
+
+  if (quakes.filter((q) => !selected.ids.includes(q.id)).length === 0) return null;
+  return (
+    <nav aria-label="Recent quakes" className="mb-7 sm:mb-9">
+      <p className="mb-2 text-sm font-medium text-white">Which one did you feel?</p>
+      <ul ref={list} className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-2 [scrollbar-color:rgba(255,255,255,0.2)_transparent] [scrollbar-width:thin]">
+        {quakes.map((q) => {
+          const current = selected.ids.includes(q.id);
+          return (
+            <li key={q.id} className="w-40 shrink-0 snap-start scroll-ml-4">
+              <button
+                onClick={() => onSelect(q.id)}
+                aria-pressed={current}
+                className={`flex h-full w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left ${current ? 'border-white bg-white/10' : 'border-white/15 hover:border-white/40'}`}
+              >
+                <span className="text-xl font-bold tabular-nums" style={{ color: getMagnitudeColor(q.magnitude) }}>{q.magnitude.toFixed(1)}</span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium text-white">{clockTime(q.timestamp, now)}</span>
+                  <span className="block truncate text-xs text-neutral-300">{q.place.replace(/^.* of /, '').replace(/, (CA|California)$/, '')}</span>
+                  <span className="block truncate text-xs text-neutral-400">{q.reports === 0 ? 'No reports yet' : q.reports === 1 ? '1 report' : `${q.reports} reports`}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }
 
@@ -132,9 +176,9 @@ function QuakeView({ quake, data, now, onSelect }: { quake: CommunityQuake; data
   const unplaced = total - summary.areas.reduce((n, a) => n + a.felt + a.notFelt, 0);
 
   return (
-    <>
-      <section aria-labelledby="quake-heading" className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-10">
-        <div>
+    <div className="grid gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-14">
+      <div>
+        <section aria-labelledby="quake-heading">
           <div className="flex items-start gap-4">
             <p className="text-6xl font-bold leading-none tracking-tight tabular-nums sm:text-7xl" style={{ color: getMagnitudeColor(quake.magnitude) }}>
               <span className="sr-only">Magnitude </span>{quake.magnitude.toFixed(1)}
@@ -142,15 +186,20 @@ function QuakeView({ quake, data, now, onSelect }: { quake: CommunityQuake; data
             <div className="pt-1">
               <h2 id="quake-heading" className="text-lg font-semibold leading-snug text-white sm:text-xl"><Place place={quake.place} /></h2>
               <p className="mt-1 text-sm text-neutral-300">
-                {timeAgo(quake.timestamp, now)}, {formatDistance(quake.depth, unitSystem)} deep.{' '}
+                {timeAgo(quake.timestamp, now)} ({clockTime(quake.timestamp, now)}), {formatDistance(quake.depth, unitSystem)} deep.{' '}
                 <a href={`/earthquake/${quake.id}`} className="underline underline-offset-2 hover:text-white">Quake details</a>
               </p>
             </div>
           </div>
 
           <p className="mt-6 text-xl font-semibold text-white" aria-live="polite">
-            {summary.felt > 0 ? `${summary.felt} ${summary.felt === 1 ? 'person' : 'people'} felt this` : 'Nobody has reported feeling this yet'}
-            {summary.notFelt > 0 && <span className="font-normal text-neutral-300">, {summary.notFelt} didn&apos;t</span>}
+            {summary.felt > 0 ? (
+              <>
+                {summary.felt} {summary.felt === 1 ? 'person' : 'people'} felt this
+                {summary.notFelt > 0 && <span className="font-normal text-neutral-300">, {summary.notFelt} didn&apos;t</span>}
+              </>
+            ) : now - quake.timestamp < 3_600_000 ? 'Just happened. Be the first to say what it was like.'
+              : 'No one has said they felt this one. Did you?'}
           </p>
           <StrengthBar summary={summary} />
 
@@ -163,32 +212,30 @@ function QuakeView({ quake, data, now, onSelect }: { quake: CommunityQuake; data
               Part of a cluster: {data.cluster.count} quakes struck within {formatDistance(data.cluster.radiusKm, unitSystem, 0)} and {data.cluster.days} days of this one, the largest M{data.cluster.maxMagnitude.toFixed(1)}.
             </p>
           )}
-        </div>
+        </section>
 
+        <div className="mt-8">
+          <Conversation quake={quake} reports={reports} data={data} now={now} onPosted={add} onSelect={onSelect} />
+        </div>
+      </div>
+
+      <aside className="space-y-8">
         <div>
-          <FeltMap quake={quake} areas={summary.areas} className="h-72 sm:h-96" />
+          <FeltMap quake={quake} areas={summary.areas} className="h-60 sm:h-80" />
           <p className="mt-2 text-xs text-neutral-400">
             White dot: epicenter. Circles: reports by city, colored by how strong it felt.{' '}
-            {summary.areas.length > 0
-              ? unplaced > 0 && `${unplaced} of ${total} reports didn't name a city.`
-              : 'None have named a city yet.'}
+            {summary.areas.length > 0 ? unplaced > 0 && `${unplaced} of ${total} reports didn't name a city.` : 'None have named a city yet.'}
             {' '}These are personal accounts, not instrument readings.
           </p>
         </div>
-      </section>
-
-      <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-14">
-        <Conversation quake={quake} reports={reports} data={data} now={now} onPosted={add} onSelect={onSelect} />
-        <aside className="space-y-8">
-          <QuakeList title="Recently reported" quakes={data.quakes} selected={quake} now={now} onSelect={onSelect} />
-          <QuakeList title="Most reported, past 30 days" quakes={data.mostReported} selected={quake} now={now} onSelect={onSelect} />
-          <p className="text-sm leading-relaxed text-neutral-300">
-            This week: {data.week.quakes} quakes recorded and {data.week.reports} {data.week.reports === 1 ? 'report' : 'reports'} from people.{' '}
-            <a href="/my-area" className="font-medium text-amber-300 hover:text-amber-200">Get alerts for your area</a>
-          </p>
-        </aside>
-      </div>
-    </>
+        <QuakeList title="Recently reported" quakes={data.quakes} selected={quake} now={now} onSelect={onSelect} />
+        <QuakeList title="Most reported, past 30 days" quakes={data.mostReported} selected={quake} now={now} onSelect={onSelect} />
+        <p className="text-sm leading-relaxed text-neutral-300">
+          This week: {data.week.quakes} quakes recorded and {data.week.reports} {data.week.reports === 1 ? 'report' : 'reports'} from people.{' '}
+          <a href="/my-area" className="font-medium text-amber-300 hover:text-amber-200">Get alerts for your area</a>
+        </p>
+      </aside>
+    </div>
   );
 }
 
@@ -240,7 +287,7 @@ function Conversation({ quake, reports, data, now, onPosted, onSelect }: {
   // A quiet quake still leaves something to read.
   const hasComment = (r: { content: string }) => !isDefaultReportText(r.content);
   const elsewhere = reports.filter(hasComment).length < 5
-    ? data.feed.filter(({ report, quake: q }) => hasComment(report) && !quake.ids.includes(q.id)).slice(0, 6)
+    ? data.feed.filter(({ report, quake: q }) => hasComment(report) && !quake.ids.includes(q.id)).slice(0, 3)
     : [];
 
   return (

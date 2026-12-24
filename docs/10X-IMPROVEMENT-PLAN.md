@@ -937,7 +937,9 @@ Phase 4 exit checklist:
 - [~] Improve felt-report completion and moderation. One short form everywhere (`felt-report-form.tsx`);
   "Report abuse" hides a comment after three people flag it. Needs an admin review view.
 - [~] Show report count and intensity summaries with appropriate caveats. `/community` leads with the
-  current quake: counts, strength breakdown, map by city, conversation. Replaced the forum UI.
+  current quake: counts, strength breakdown, map by city, conversation. Replaced the forum UI. A "Which one did you
+  feel?" row covers back-to-back quakes. The form asks specific questions to draw out real comments;
+  track the share with `hasNote` on `felt_report_submitted` (before: about 4 in 10 had one).
 - [~] Add anti-spam/rate limiting (`POST_LIMITER`, 20 posts/min per IP).
 - [~] Link contributors back to saved-area activation (alert link after reporting).
 - [ ] Move the iPhone app from `/api/forum/*` to `/api/community` and send `intensity`, then retire the forum API and tables.

@@ -1,6 +1,6 @@
 'use client';
 
-import type { FeltReport } from './felt';
+import { isDefaultReportText, type FeltReport } from './felt';
 import { trackAction } from './telemetry';
 
 const NAME_KEY = 'baytremor_display_name';
@@ -52,7 +52,7 @@ export async function postFeltReport(input: NewComment & { intensity: number }, 
   try {
     const report = await postComment(input);
     write(REPORTED_KEY, JSON.stringify([input.earthquakeId, ...reportedQuakes()].slice(0, 100)));
-    trackAction('felt_report_submitted', { source, intensity: input.intensity, hasArea: Boolean(input.location) });
+    trackAction('felt_report_submitted', { source, intensity: input.intensity, hasArea: Boolean(input.location), hasNote: !isDefaultReportText(input.content) });
     return report;
   } catch (err) {
     trackAction('felt_report_failed', { source });
