@@ -83,7 +83,7 @@ dataset = "earthquake_events"
 # Per IP. Generous because phones on one carrier can share an address.
 [[ratelimits]]
 name = "POST_LIMITER"
-namespace_id = "1001"
+namespace_id = "1003"
 simple = { limit = 20, period = 60 }
 
 # ── Deployment version (cache keys, telemetry release tagging) ───────────────
