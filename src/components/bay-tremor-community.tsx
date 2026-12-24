@@ -33,7 +33,7 @@ import {
 import { getMagnitudeColor } from '@/lib/analysis';
 import { formatDepth } from '@/lib/units';
 import { useUnits, UnitProvider } from '@/lib/unit-context';
-import type { ForumThreadWithId, ForumPostWithId, ForumCategory } from '@/lib/forum-types';
+import type { ForumThread, ForumPost, ForumCategory } from '@/lib/forum-types';
 import { FeedbackModal } from './feedback-modal';
 
 // Sort options
@@ -75,7 +75,7 @@ export function BayTremorCommunity() {
 
 function BayTremorCommunityInner() {
   const { unitSystem } = useUnits();
-  const [posts, setPosts] = useState<ForumThreadWithId[]>([]);
+  const [posts, setPosts] = useState<ForumThread[]>([]);
   const [stats, setStats] = useState<CommunityStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [sortBy, setSortBy] = useState<SortOption>('hot');
@@ -96,10 +96,10 @@ function BayTremorCommunityInner() {
         sortBy !== 'new' ? fetch('/api/forum/threads?sortBy=latest&limit=5') : Promise.resolve(null),
       ]);
 
-      let currentPosts: ForumThreadWithId[] = [];
+      let currentPosts: ForumThread[] = [];
       
       if (postsRes.ok) {
-        const data = await postsRes.json() as { threads?: ForumThreadWithId[] };
+        const data = await postsRes.json() as { threads?: ForumThread[] };
         currentPosts = data.threads || [];
         setPosts(currentPosts);
       }
@@ -111,18 +111,18 @@ function BayTremorCommunityInner() {
       
       // Check if there are newer posts than what's shown in hot/top
       if (latestRes && sortBy !== 'new') {
-        const latestData = await latestRes.json() as { threads?: ForumThreadWithId[] };
-        const latestPosts: ForumThreadWithId[] = latestData.threads || [];
+        const latestData = await latestRes.json() as { threads?: ForumThread[] };
+        const latestPosts: ForumThread[] = latestData.threads || [];
         
         if (latestPosts.length > 0) {
           // Get IDs of posts currently shown
-          const currentPostIds = new Set(currentPosts.map(p => p._id));
+          const currentPostIds = new Set(currentPosts.map(p => p.id));
           
           // Count recent posts (last 12 hours) that aren't in the current view
           const twelveHoursAgo = new Date(Date.now() - 12 * 60 * 60 * 1000);
           const recentNotShown = latestPosts.filter(post => {
             const postTime = new Date(post.createdAt);
-            return postTime > twelveHoursAgo && !currentPostIds.has(post._id);
+            return postTime > twelveHoursAgo && !currentPostIds.has(post.id);
           });
           
           setNewPostsCount(recentNotShown.length);
@@ -307,7 +307,7 @@ function BayTremorCommunityInner() {
             ) : (
               <div className="space-y-3">
                 {posts.map((post) => (
-                  <PostCard key={post._id} post={post} />
+                  <PostCard key={post.id} post={post} />
                 ))}
               </div>
             )}
@@ -500,7 +500,7 @@ function BayTremorCommunityInner() {
 }
 
 // Post Card Component
-function PostCard({ post }: { post: ForumThreadWithId }) {
+function PostCard({ post }: { post: ForumThread }) {
   const { unitSystem } = useUnits();
   const [votes, setVotes] = useState<number>(post.viewCount || 0);
   const [userVote, setUserVote] = useState<'up' | 'down' | null>(null);
@@ -1186,10 +1186,26 @@ export function ThreadDetailView(props: { slug: string; category: ForumCategory 
   );
 }
 
+const POSTS_PAGE_SIZE = 100;
+const REPLY_FAILED_MESSAGE = 'Your comment could not be posted. Please try again.';
+
+async function fetchThreadWithPosts(slug: string): Promise<{ thread: ForumThread; posts: ForumPost[] }> {
+  const posts: ForumPost[] = [];
+  for (;;) {
+    const res = await fetch(
+      `/api/forum/threads/${encodeURIComponent(slug)}?posts=true&limit=${POSTS_PAGE_SIZE}&skip=${posts.length}`,
+    );
+    if (!res.ok) throw new Error(res.status === 404 ? 'Thread not found' : 'Failed to load thread');
+    const data = await res.json() as { thread: ForumThread; posts: ForumPost[]; total: number };
+    posts.push(...data.posts);
+    if (data.posts.length === 0 || posts.length >= data.total) return { thread: data.thread, posts };
+  }
+}
+
 function ThreadDetailViewInner({ slug, category }: { slug: string; category: ForumCategory }) {
   const { unitSystem } = useUnits();
-  const [thread, setThread] = useState<ForumThreadWithId | null>(null);
-  const [posts, setPosts] = useState<ForumPostWithId[]>([]);
+  const [thread, setThread] = useState<ForumThread | null>(null);
+  const [posts, setPosts] = useState<ForumPost[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
@@ -1200,16 +1216,15 @@ function ThreadDetailViewInner({ slug, category }: { slug: string; category: For
   const [content, setContent] = useState('');
   const [location, setLocation] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [replyError, setReplyError] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadThread() {
       setIsLoading(true);
       try {
-        const res = await fetch(`/api/forum/threads/${slug}`);
-        if (!res.ok) throw new Error('Thread not found');
-        const data = await res.json() as { thread: ForumThreadWithId; posts?: ForumPostWithId[] };
+        const data = await fetchThreadWithPosts(slug);
         setThread(data.thread);
-        setPosts(data.posts || []);
+        setPosts(data.posts);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load thread');
       } finally {
@@ -1224,28 +1239,32 @@ function ThreadDetailViewInner({ slug, category }: { slug: string; category: For
     if (!thread || !author.trim() || !content.trim()) return;
 
     setIsSubmitting(true);
+    setReplyError(null);
     try {
-      const res = await fetch('/api/forum/posts', {
+      const res = await fetch(`/api/forum/threads/${encodeURIComponent(thread.id)}/reply`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          threadId: thread._id,
           author: author.trim(),
           authorLocation: location.trim() || undefined,
           content: content.trim(),
         }),
       });
 
-      if (!res.ok) throw new Error('Failed to post reply');
-
-      const data = await res.json() as { post?: ForumPostWithId };
-      if (data.post) {
-        setPosts(prev => [...prev, data.post!]);
+      if (!res.ok) {
+        // 4xx messages say what to fix; anything else gets the generic text.
+        const data = await res.json().catch(() => null) as { error?: string } | null;
+        setReplyError((res.status < 500 && data?.error) || REPLY_FAILED_MESSAGE);
+        return;
       }
+
+      const { post } = await res.json() as { post: ForumPost };
+      setPosts(prev => [...prev, post]);
       setContent('');
       setShowReplyForm(false);
     } catch (err) {
-      console.error(err);
+      console.error('Failed to post reply:', err);
+      setReplyError(REPLY_FAILED_MESSAGE);
     } finally {
       setIsSubmitting(false);
     }
@@ -1483,10 +1502,16 @@ function ThreadDetailViewInner({ slug, category }: { slug: string; category: For
                 className="w-full px-4 py-3 bg-neutral-800 border border-neutral-700 rounded-lg text-white placeholder:text-neutral-500 focus:outline-none focus:border-orange-500 resize-none"
                 required
               />
+              {replyError && (
+                <div role="alert" className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-sm">
+                  <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                  {replyError}
+                </div>
+              )}
               <div className="flex justify-end gap-3">
                 <button
                   type="button"
-                  onClick={() => setShowReplyForm(false)}
+                  onClick={() => { setShowReplyForm(false); setReplyError(null); }}
                   className="px-4 py-2 text-neutral-400 hover:text-white transition-colors"
                 >
                   Cancel
@@ -1518,7 +1543,7 @@ function ThreadDetailViewInner({ slug, category }: { slug: string; category: For
           {posts
             .filter(post => !post.isOriginalPost)
             .map((post, index) => (
-              <CommentCard key={post._id} post={post} isOP={false} index={index} />
+              <CommentCard key={post.id} post={post} isOP={false} index={index} />
             ))}
         </div>
 
@@ -1572,7 +1597,7 @@ function ThreadDetailViewInner({ slug, category }: { slug: string; category: For
 }
 
 // Comment Card
-function CommentCard({ post, isOP, index }: { post: ForumPostWithId; isOP: boolean; index: number }) {
+function CommentCard({ post, isOP, index }: { post: ForumPost; isOP: boolean; index: number }) {
   const [votes, setVotes] = useState(0);
   const [userVote, setUserVote] = useState<'up' | 'down' | null>(null);
 
@@ -1676,13 +1701,13 @@ function CommentCard({ post, isOP, index }: { post: ForumPostWithId; isOP: boole
 
 // Widget for other pages
 export function CommunityWidget() {
-  const [posts, setPosts] = useState<ForumThreadWithId[]>([]);
+  const [posts, setPosts] = useState<ForumThread[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     fetch('/api/forum/threads?trending=true&limit=3')
       .then(res => res.json())
-      .then((data: unknown) => setPosts((data as { threads?: ForumThreadWithId[] }).threads || []))
+      .then((data: unknown) => setPosts((data as { threads?: ForumThread[] }).threads || []))
       .catch(console.error)
       .finally(() => setIsLoading(false));
   }, []);
@@ -1703,7 +1728,7 @@ export function CommunityWidget() {
       <div className="divide-y divide-neutral-800">
         {posts.map((post, i) => (
           <a
-            key={post._id}
+            key={post.id}
             href={`/community/${post.category}/${post.slug}`}
             className="flex items-center gap-3 p-3 hover:bg-neutral-800/50 transition-colors"
           >
