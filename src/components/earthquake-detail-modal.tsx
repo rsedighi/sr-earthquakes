@@ -276,7 +276,7 @@ export function EarthquakeDetailModal({
   
   return (
     <div 
-      className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/35 animate-fade-in overscroll-contain"
+      className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/70 backdrop-blur-sm animate-fade-in overscroll-contain"
       onClick={handleBackdropClick}
       style={{ WebkitOverflowScrolling: 'touch' }}
     >
