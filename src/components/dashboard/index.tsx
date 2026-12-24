@@ -695,7 +695,7 @@ export function Dashboard({ historicalSummary, initialTab = 'live', initialFeed 
       {/* All Earthquakes Modal */}
       {showAllQuakes && (
         <div 
-          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-[2px] animate-fade-in"
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/35 animate-fade-in"
           onClick={() => setShowAllQuakes(false)}
         >
           <div 
