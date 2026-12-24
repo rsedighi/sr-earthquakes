@@ -178,45 +178,56 @@ export function MonitorAreaCard({ cities, currentCity, onCityChange, source, hea
 
   return (
     <>
-      <div className="card min-h-[84px] p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
-        <div className={`w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 border ${activePrefs ? 'bg-green-500/10 border-green-500/30' : 'bg-blue-500/10 border-blue-500/30'}`}>
-          <Bell className={`w-5 h-5 ${activePrefs ? 'text-green-400' : 'text-blue-400'}`} />
-        </div>
-        <div className="flex-1 min-w-0">
-          {activePrefs ? (
-            <>
-              <div className="font-medium text-white text-sm">Alerts on for {activePrefs.city}</div>
-              <div className="text-xs text-neutral-500 mt-0.5">
-                M{activePrefs.minMagnitude.toFixed(1)}+ within {activePrefs.radiusMiles} mi · browser notifications
-              </div>
-            </>
-          ) : support === 'needs-install' ? (
-            <>
-              <div className="font-medium text-white text-sm">Get earthquake alerts on iPhone</div>
-              <div className="text-xs text-neutral-500 mt-0.5">
-                Tap Share, then Add to Home Screen. Open BayTremor from your home screen to turn on alerts.
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="font-medium text-white text-sm">
-                {headline ?? `Monitor ${currentCity ?? 'my area'}`}
-              </div>
-              <div className="text-xs text-neutral-500 mt-0.5">
-                Get a notification when a nearby earthquake happens
-              </div>
-            </>
-          )}
-        </div>
-        {support === 'supported' && (
+      {activePrefs ? (
+        // Already set up, so a single status line instead of a full card.
+        <div className="flex items-center gap-2 px-1 text-xs text-neutral-500">
+          <Bell className="w-3.5 h-3.5 text-green-400 flex-shrink-0" />
+          <span className="min-w-0 truncate">
+            <span className="text-neutral-300">Alerts on for {activePrefs.city}</span>
+            {' '}· M{activePrefs.minMagnitude.toFixed(1)}+ within {activePrefs.radiusMiles} mi
+          </span>
           <button
             onClick={openSheet}
-            className={`px-3.5 py-2 rounded-lg text-sm font-medium transition-colors flex-shrink-0 ${activePrefs ? 'bg-white/5 hover:bg-white/10 text-neutral-300' : 'bg-blue-500 hover:bg-blue-400 text-white'}`}
+            className="px-2.5 py-2 rounded-lg text-neutral-400 hover:text-white hover:bg-white/10 transition-colors flex-shrink-0"
+            aria-label="Edit alerts"
           >
-            {activePrefs ? 'Edit' : 'Turn on'}
+            Edit
           </button>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="card min-h-[84px] p-4 sm:p-5 flex items-center gap-3 sm:gap-4">
+          <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 border bg-blue-500/10 border-blue-500/30">
+            <Bell className="w-5 h-5 text-blue-400" />
+          </div>
+          <div className="flex-1 min-w-0">
+            {support === 'needs-install' ? (
+              <>
+                <div className="font-medium text-white text-sm">Get earthquake alerts on iPhone</div>
+                <div className="text-xs text-neutral-500 mt-0.5">
+                  Tap Share, then Add to Home Screen. Open BayTremor from your home screen to turn on alerts.
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="font-medium text-white text-sm">
+                  {headline ?? `Monitor ${currentCity ?? 'my area'}`}
+                </div>
+                <div className="text-xs text-neutral-500 mt-0.5">
+                  Get a notification when a nearby earthquake happens
+                </div>
+              </>
+            )}
+          </div>
+          {support === 'supported' && (
+            <button
+              onClick={openSheet}
+              className="px-3.5 py-2 rounded-lg text-sm font-medium transition-colors flex-shrink-0 bg-blue-500 hover:bg-blue-400 text-white"
+            >
+              Turn on
+            </button>
+          )}
+        </div>
+      )}
 
       {isOpen && (
         <div className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center bg-black/80 backdrop-blur-sm animate-fade-in p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="monitor-area-title">
