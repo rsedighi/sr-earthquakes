@@ -106,6 +106,20 @@ const robotsNoindex = noindex || previewMode;
 
     <!-- First-party telemetry transport + stale-asset recovery. Inline so it
          still works when bundled chunks fail to load. -->
+    <!-- Before paint: expose the saved miles/km preference to CSS (see unit-value.astro) -->
+    <script is:inline>
+      (function () {
+        function apply(value) {
+          document.documentElement.dataset.units = value === 'metric' ? 'metric' : 'imperial';
+        }
+        try { apply(localStorage.getItem('baytremor_unit_system')); } catch (e) { apply(null); }
+        window.addEventListener('baytremor:unit-change', function (e) { apply(e.detail); });
+        window.addEventListener('storage', function (e) {
+          if (e.key === 'baytremor_unit_system') apply(e.newValue);
+        });
+      })();
+    </script>
+
     <script is:inline define:vars={{ appVersion }}>
       (function () {
         var ENDPOINT = '/api/events';

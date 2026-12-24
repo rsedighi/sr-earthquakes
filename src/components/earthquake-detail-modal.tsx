@@ -6,7 +6,7 @@ import dynamic from 'next/dynamic';
 import type { Earthquake } from '@/lib/types';
 import { getRegionById, getLocationContext } from '@/lib/regions';
 import { getMagnitudeColor, getMagnitudeLabel } from '@/lib/analysis';
-import { formatDepth, formatDistance, formatDistanceBoth, kmToMiles, getDepthDescription } from '@/lib/units';
+import { formatDepth, formatDistance, formatDistanceBoth, formatPlaceDistance, kmToMiles, getDepthDescription } from '@/lib/units';
 import { useUnits } from '@/lib/unit-context';
 import { earthquakeShareCopy } from '@/lib/share-copy';
 import {
@@ -120,6 +120,7 @@ export function EarthquakeDetailModal({
     const originalOverflow = document.body.style.overflow;
     const originalPosition = document.body.style.position;
     const originalWidth = document.body.style.width;
+    const originalTop = document.body.style.top;
     const scrollY = window.scrollY;
     
     document.body.style.overflow = 'hidden';
@@ -135,8 +136,9 @@ export function EarthquakeDetailModal({
       document.body.style.overflow = originalOverflow;
       document.body.style.position = originalPosition;
       document.body.style.width = originalWidth;
-      document.body.style.top = '';
-      window.scrollTo(0, scrollY);
+      document.body.style.top = originalTop;
+      // Another modal underneath may still hold the scroll lock.
+      if (originalPosition !== 'fixed') window.scrollTo({ top: scrollY, behavior: 'instant' });
     };
   }, [onClose]);
   
@@ -274,13 +276,13 @@ export function EarthquakeDetailModal({
   
   return (
     <div 
-      className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/95 backdrop-blur-md animate-fade-in overscroll-contain"
+      className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/70 backdrop-blur-sm animate-fade-in overscroll-contain"
       onClick={handleBackdropClick}
       style={{ WebkitOverflowScrolling: 'touch' }}
     >
       <div 
         ref={modalRef}
-        className="w-full max-w-4xl m-4 my-8 relative"
+        className="w-full max-w-4xl m-4 my-8 relative bg-neutral-900 rounded-2xl shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header - Datadog Style Breadcrumb */}
@@ -332,7 +334,7 @@ export function EarthquakeDetailModal({
                   {locationContext.formattedLocation || earthquake.place}
                 </h2>
                 {locationContext.formattedLocation && (
-                  <p className="text-sm text-neutral-400 mb-1">{earthquake.place}</p>
+                  <p className="text-sm text-neutral-400 mb-1">{formatPlaceDistance(earthquake.place, unitSystem)}</p>
                 )}
                 <p className="text-sm text-neutral-500">
                   {format(earthquake.time, 'EEEE, MMMM d, yyyy')} at {format(earthquake.time, 'h:mm:ss a')}

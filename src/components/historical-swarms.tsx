@@ -35,6 +35,7 @@ import {
   Eye,
 } from 'lucide-react';
 import { EarthquakeDetailModal } from './earthquake-detail-modal';
+import { isEarthquakePopupOpen, useEarthquakePopup } from '@/hooks/use-earthquake-popup';
 
 interface HistoricalSwarmsProps {
   earthquakes: Earthquake[];
@@ -131,7 +132,7 @@ export function HistoricalSwarms({ earthquakes, className = '' }: HistoricalSwar
   
   // Drill-down state
   const [selectedEpisode, setSelectedEpisode] = useState<SwarmEpisode | null>(null);
-  const [selectedEarthquake, setSelectedEarthquake] = useState<Earthquake | null>(null);
+  const { earthquake: selectedEarthquake, open: openEarthquake, close: closeEarthquake } = useEarthquakePopup();
   
   const region = getRegionById(selectedRegion);
   
@@ -657,7 +658,7 @@ export function HistoricalSwarms({ earthquakes, className = '' }: HistoricalSwar
           episode={selectedEpisode} 
           region={region}
           onClose={closeEpisodeDetail}
-          onEarthquakeClick={(eq) => setSelectedEarthquake(eq)}
+          onEarthquakeClick={openEarthquake}
         />
       )}
       
@@ -665,7 +666,7 @@ export function HistoricalSwarms({ earthquakes, className = '' }: HistoricalSwar
       {selectedEarthquake && (
         <EarthquakeDetailModal
           earthquake={selectedEarthquake}
-          onClose={() => setSelectedEarthquake(null)}
+          onClose={closeEarthquake}
           breadcrumb={selectedEpisode ? `${format(selectedEpisode.startTime, 'MMM d')} – ${format(selectedEpisode.endTime, 'MMM d')} Episode` : 'Historical Swarms'}
           allEarthquakes={earthquakes}
         />
@@ -694,7 +695,8 @@ function EpisodeDrillDown({ episode, region, onClose, onEarthquakeClick }: Episo
   // Handle ESC key press
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      // The quake popup sits on top and handles its own Escape.
+      if (e.key === 'Escape' && !isEarthquakePopupOpen()) {
         if (selectedDay) {
           setSelectedDay(null);
         } else {

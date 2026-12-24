@@ -30,6 +30,8 @@ import { AffiliateShowcase } from '@/components/affiliate-recommendations';
 import type { ExperienceMode, MagnitudeFilter, HotspotRegion, HistoricalSummary, MyCityData, MyCityStatsData } from './types';
 import { deduplicateEarthquakes } from './utils';
 import { CompactEarthquakeRow } from './earthquake-rows';
+import { earthquakePagePath } from '@/lib/share-copy';
+import { onPlainClick } from '@/hooks/use-earthquake-popup';
 import { CollapsibleAlert } from './collapsible-alert';
 import { HeroQuake } from './hero-quake';
 import { IOSAppBanner } from './prompts';
@@ -515,46 +517,52 @@ export function LiveTab({
               </button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[300px] overflow-y-auto">
-              {feltQuakes.map(eq => (
-                <button
-                  key={eq.id}
-                  onClick={() => {
-                    onSelectEarthquake(eq);
-                    onViewDetail(eq);
-                  }}
-                  className="flex items-center gap-2.5 p-2.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/5 hover:border-amber-500/30 transition-all group text-left"
-                >
-                  <div 
-                    className="text-lg font-light tabular-nums w-10 text-center flex-shrink-0"
-                    style={{ color: getMagnitudeColor(eq.magnitude) }}
+              {feltQuakes.map(eq => {
+                const formattedMag = typeof eq.magnitude === 'number' && !isNaN(eq.magnitude) && eq.magnitude > 0
+                  ? eq.magnitude.toFixed(1)
+                  : '—';
+                const locationLabel = getLocationContext(eq.latitude, eq.longitude, unitSystem).formattedLocation || eq.place?.split(',')[0] || 'Bay Area';
+                return (
+                  <a
+                    key={eq.id}
+                    href={earthquakePagePath(eq.id)}
+                    onClick={onPlainClick(() => {
+                      onSelectEarthquake(eq);
+                      onViewDetail(eq);
+                    })}
+                    aria-label={`M${formattedMag} earthquake ${locationLabel}, felt by ${eq.felt}`}
+                    className="flex items-center gap-2.5 p-2.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/5 hover:border-amber-500/30 transition-all group text-left no-underline text-inherit"
                   >
-                    {typeof eq.magnitude === 'number' && !isNaN(eq.magnitude) && eq.magnitude > 0
-                      ? eq.magnitude.toFixed(1)
-                      : '—'}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-xs text-white truncate font-medium">
-                      {getLocationContext(eq.latitude, eq.longitude, unitSystem).formattedLocation || eq.place?.split(',')[0] || 'Bay Area'}
+                    <div 
+                      className="text-lg font-light tabular-nums w-10 text-center flex-shrink-0"
+                      style={{ color: getMagnitudeColor(eq.magnitude) }}
+                    >
+                      {formattedMag}
                     </div>
-                    <div className="flex items-center gap-2 mt-0.5">
-                      <span className="text-[10px] text-neutral-500">
-                        {(() => {
-                          try {
-                            const d = eq.time instanceof Date && !isNaN(eq.time.getTime()) ? eq.time : new Date(eq.timestamp || Date.now());
-                            return formatDistanceToNow(d, { addSuffix: true });
-                          } catch {
-                            return 'recently';
-                          }
-                        })()}
-                      </span>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs text-white truncate font-medium">
+                        {locationLabel}
+                      </div>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-[10px] text-neutral-500">
+                          {(() => {
+                            try {
+                              const d = eq.time instanceof Date && !isNaN(eq.time.getTime()) ? eq.time : new Date(eq.timestamp || Date.now());
+                              return formatDistanceToNow(d, { addSuffix: true });
+                            } catch {
+                              return 'recently';
+                            }
+                          })()}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 text-[10px] text-amber-400 mt-0.5">
+                        <Users className="w-2.5 h-2.5" />
+                        <span className="font-medium">{eq.felt} felt it</span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1 text-[10px] text-amber-400 mt-0.5">
-                      <Users className="w-2.5 h-2.5" />
-                      <span className="font-medium">{eq.felt} felt it</span>
-                    </div>
-                  </div>
-                </button>
-              ))}
+                  </a>
+                );
+              })}
             </div>
           </section>
         );

@@ -28,10 +28,15 @@ export function earthquakeShareCopy(quake: ShareableQuake, unitSystem: UnitSyste
   return { title, text: `${title} (${when}). Did you feel it?` };
 }
 
+/** Path to the shareable earthquake detail page. */
+export function earthquakePagePath(id: string): string {
+  return `/earthquake/${encodeURIComponent(id)}`;
+}
+
 export function shareCardUrl(id: string, opts: { square?: boolean; unitSystem?: UnitSystem } = {}) {
   const params = new URLSearchParams();
   if (opts.square) params.set('size', 'square');
   if (opts.unitSystem === 'metric') params.set('units', 'metric');
   const qs = params.toString();
-  return `/earthquake/${encodeURIComponent(id)}/opengraph-image${qs ? `?${qs}` : ''}`;
+  return `${earthquakePagePath(id)}/opengraph-image${qs ? `?${qs}` : ''}`;
 }
