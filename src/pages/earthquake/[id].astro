@@ -1,12 +1,14 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import UnitValue from '@/components/unit-value.astro';
 import { MonitorAreaIsland } from '@/components/monitor-area-island';
 import { ShareEarthquake } from '@/components/share-earthquake';
 import { QuakeCommentsIsland, QuakeMapIsland } from '@/components/quake-page-islands';
 import { fetchEarthquakeDetail } from '@/lib/usgs-detail';
 import { earthquakeShareCopy } from '@/lib/share-copy';
 import { getMagnitudeColor, getMagnitudeLabel } from '@/lib/analysis';
-import { getRegionById, getLocationContext, kmToMiles, BAY_AREA_LANDMARKS } from '@/lib/regions';
+import { getRegionById, getLocationContext, BAY_AREA_LANDMARKS } from '@/lib/regions';
+import { formatDepth, formatDistance, formatPlaceDistance } from '@/lib/units';
 import { distanceMiles } from '@/lib/apns';
 import { generateEarthquakeEventSchema, generateEarthquakeArticleSchema, generateBreadcrumbSchema } from '@/lib/seo';
 
@@ -65,6 +67,8 @@ const nearestCity = BAY_AREA_LANDMARKS
   .sort((a, b) => a.miles - b.miles)[0]?.name ?? null;
 
 const depthCategory = earthquake.depth < 10 ? 'Very Shallow' : earthquake.depth < 30 ? 'Shallow' : earthquake.depth < 70 ? 'Intermediate' : 'Deep';
+const depth = { imperial: formatDepth(earthquake.depth, 'imperial'), metric: formatDepth(earthquake.depth, 'metric') };
+const place = { imperial: formatPlaceDistance(earthquake.place, 'imperial'), metric: formatPlaceDistance(earthquake.place, 'metric') };
 const pageUrl = `${baseUrl}/earthquake/${earthquake.id}`;
 const { title: shareTitle } = earthquakeShareCopy(earthquake);
 const usgsUrl = earthquake.url || `https://earthquake.usgs.gov/earthquakes/eventpage/${earthquake.id}`;
@@ -108,7 +112,7 @@ const usgsUrl = earthquake.url || `https://earthquake.usgs.gov/earthquakes/event
               <li>/</li>
             </>
           )}
-          <li class="text-white truncate max-w-[200px]">M{earthquake.magnitude.toFixed(1)} {earthquake.place.split(',')[0]}</li>
+          <li class="text-white truncate max-w-[200px]">M{earthquake.magnitude.toFixed(1)} <UnitValue imperial={place.imperial.split(',')[0]} metric={place.metric.split(',')[0]} /></li>
         </ol>
       </nav>
 
@@ -118,7 +122,7 @@ const usgsUrl = earthquake.url || `https://earthquake.usgs.gov/earthquakes/event
           M{earthquake.magnitude.toFixed(1)}
         </div>
         <div class="text-2xl font-semibold text-white mb-2">{magnitudeLabel}</div>
-        <div class="text-neutral-400">{earthquake.place}</div>
+        <div class="text-neutral-400"><UnitValue {...place} /></div>
         <div class="text-sm text-neutral-500 mt-2">
           {earthquake.time.toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
           {' '}at{' '}
@@ -130,7 +134,7 @@ const usgsUrl = earthquake.url || `https://earthquake.usgs.gov/earthquakes/event
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
         <div class="bg-neutral-900 rounded-xl p-5 border border-white/10">
           <div class="text-xs text-neutral-500 uppercase tracking-wider mb-1">Depth</div>
-          <div class="text-2xl font-bold">{earthquake.depth.toFixed(1)}km</div>
+          <div class="text-2xl font-bold"><UnitValue {...depth} /></div>
           <div class="text-xs text-neutral-500">{depthCategory}</div>
         </div>
         <div class="bg-neutral-900 rounded-xl p-5 border border-white/10">
@@ -198,7 +202,7 @@ const usgsUrl = earthquake.url || `https://earthquake.usgs.gov/earthquakes/event
               </div>
               <div>
                 <div class="text-neutral-500">Distance</div>
-                <div>{kmToMiles(locationContext.distanceKm).toFixed(1)} miles</div>
+                <div><UnitValue imperial={formatDistance(locationContext.distanceKm, 'imperial')} metric={formatDistance(locationContext.distanceKm, 'metric')} /></div>
               </div>
             </>
           )}
@@ -223,7 +227,7 @@ const usgsUrl = earthquake.url || `https://earthquake.usgs.gov/earthquakes/event
           {earthquake.magnitude >= 5.0 && ' Earthquakes at this magnitude can cause significant damage to poorly constructed buildings and are widely felt.'}
         </p>
         <p class="text-neutral-300">
-          At {earthquake.depth.toFixed(1)}km depth, this is a {depthCategory.toLowerCase()} earthquake.
+          At <UnitValue {...depth} /> depth, this is a {depthCategory.toLowerCase()} earthquake.
           {earthquake.depth < 20 && ' Shallow earthquakes tend to produce more intense shaking near the epicenter.'}
           {earthquake.depth >= 20 && earthquake.depth < 70 && ' At this intermediate depth, shaking is distributed over a wider area with moderate intensity.'}
         </p>
@@ -288,4 +292,13 @@ const usgsUrl = earthquake.url || `https://earthquake.usgs.gov/earthquakes/event
       </p>
     </footer>
   </div>
+  <!-- After a refresh of a popup URL, Back stays in this document; load the page it points to. -->
+  <script is:inline>
+    (function () {
+      var path = location.pathname;
+      window.addEventListener('popstate', function () {
+        if (location.pathname !== path) location.reload();
+      });
+    })();
+  </script>
 </BaseLayout>

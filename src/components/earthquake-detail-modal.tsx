@@ -6,7 +6,7 @@ import dynamic from 'next/dynamic';
 import type { Earthquake } from '@/lib/types';
 import { getRegionById, getLocationContext } from '@/lib/regions';
 import { getMagnitudeColor, getMagnitudeLabel } from '@/lib/analysis';
-import { formatDepth, formatDistance, formatDistanceBoth, kmToMiles, getDepthDescription } from '@/lib/units';
+import { formatDepth, formatDistance, formatDistanceBoth, formatPlaceDistance, kmToMiles, getDepthDescription } from '@/lib/units';
 import { useUnits } from '@/lib/unit-context';
 import { earthquakeShareCopy } from '@/lib/share-copy';
 import {
@@ -120,6 +120,7 @@ export function EarthquakeDetailModal({
     const originalOverflow = document.body.style.overflow;
     const originalPosition = document.body.style.position;
     const originalWidth = document.body.style.width;
+    const originalTop = document.body.style.top;
     const scrollY = window.scrollY;
     
     document.body.style.overflow = 'hidden';
@@ -135,8 +136,9 @@ export function EarthquakeDetailModal({
       document.body.style.overflow = originalOverflow;
       document.body.style.position = originalPosition;
       document.body.style.width = originalWidth;
-      document.body.style.top = '';
-      window.scrollTo(0, scrollY);
+      document.body.style.top = originalTop;
+      // Another modal underneath may still hold the scroll lock.
+      if (originalPosition !== 'fixed') window.scrollTo({ top: scrollY, behavior: 'instant' });
     };
   }, [onClose]);
   
@@ -332,7 +334,7 @@ export function EarthquakeDetailModal({
                   {locationContext.formattedLocation || earthquake.place}
                 </h2>
                 {locationContext.formattedLocation && (
-                  <p className="text-sm text-neutral-400 mb-1">{earthquake.place}</p>
+                  <p className="text-sm text-neutral-400 mb-1">{formatPlaceDistance(earthquake.place, unitSystem)}</p>
                 )}
                 <p className="text-sm text-neutral-500">
                   {format(earthquake.time, 'EEEE, MMMM d, yyyy')} at {format(earthquake.time, 'h:mm:ss a')}

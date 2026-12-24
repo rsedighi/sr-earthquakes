@@ -31,6 +31,7 @@ import type { ExperienceMode, MagnitudeFilter, HotspotRegion, HistoricalSummary,
 import { deduplicateEarthquakes } from './utils';
 import { CompactEarthquakeRow } from './earthquake-rows';
 import { earthquakePagePath } from '@/lib/share-copy';
+import { onPlainClick } from '@/hooks/use-earthquake-popup';
 import { CollapsibleAlert } from './collapsible-alert';
 import { HeroQuake } from './hero-quake';
 import { IOSAppBanner } from './prompts';
@@ -437,6 +438,10 @@ export function LiveTab({
                     earthquake={eq} 
                     isNew={i === 0 && Date.now() - eq.timestamp < 60 * 60 * 1000}
                     isSelected={selectedEarthquake?.id === eq.id}
+                    onClick={() => {
+                      onSelectEarthquake(eq);
+                      onViewDetail(eq);
+                    }}
                     userLocation={myCity ? { lat: myCity.lat, lon: myCity.lon } : null}
                   />
                 ))}
@@ -455,6 +460,10 @@ export function LiveTab({
                     earthquake={eq} 
                     isNew={i === 0 && Date.now() - eq.timestamp < 60 * 60 * 1000}
                     isSelected={selectedEarthquake?.id === eq.id}
+                    onClick={() => {
+                      onSelectEarthquake(eq);
+                      onViewDetail(eq);
+                    }}
                     userLocation={myCity ? { lat: myCity.lat, lon: myCity.lon } : null}
                   />
                 ))}
@@ -517,6 +526,10 @@ export function LiveTab({
                   <a
                     key={eq.id}
                     href={earthquakePagePath(eq.id)}
+                    onClick={onPlainClick(() => {
+                      onSelectEarthquake(eq);
+                      onViewDetail(eq);
+                    })}
                     aria-label={`M${formattedMag} earthquake ${locationLabel}, felt by ${eq.felt}`}
                     className="flex items-center gap-2.5 p-2.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-white/5 hover:border-amber-500/30 transition-all group text-left no-underline text-inherit"
                   >

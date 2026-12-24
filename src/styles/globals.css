@@ -17,6 +17,12 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Server-rendered measurements: show one unit system (see unit-value.astro) */
+html:not([data-units='metric']) .unit-metric,
+html[data-units='metric'] .unit-imperial {
+  display: none;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

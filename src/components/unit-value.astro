@@ -1,0 +1,13 @@
+---
+/**
+ * A measurement in both unit systems for server-rendered (edge-cached) pages.
+ * CSS shows the one matching <html data-units>, which BaseLayout keeps in sync
+ * with the visitor's saved miles/km preference.
+ */
+interface Props {
+  imperial: string;
+  metric: string;
+}
+const { imperial, metric } = Astro.props;
+---
+<span class="unit-imperial">{imperial}</span><span class="unit-metric">{metric}</span>

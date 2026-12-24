@@ -6,6 +6,7 @@ import type { Earthquake } from '@/lib/types';
 import { AddressSearch, getDistanceKm } from './address-search';
 import { getMagnitudeColor } from '@/lib/analysis';
 import { EarthquakeDetailModal } from './earthquake-detail-modal';
+import { useEarthquakePopup } from '@/hooks/use-earthquake-popup';
 import { HomeRiskReport } from './home-risk-report';
 import { format } from 'date-fns';
 import { useUnits } from '@/lib/unit-context';
@@ -75,7 +76,7 @@ export function MyNeighborhood({ historicalEarthquakes, isLoadingHistorical = fa
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [visitorId, setVisitorId] = useState<string>('');
-  const [selectedEarthquake, setSelectedEarthquake] = useState<Earthquake | null>(null);
+  const { earthquake: selectedEarthquake, open: openEarthquake, close: closeEarthquake } = useEarthquakePopup();
 
   // Restore last address + visitor id from localStorage.
   useEffect(() => {
@@ -215,7 +216,7 @@ export function MyNeighborhood({ historicalEarthquakes, isLoadingHistorical = fa
                     key={eq.id}
                     earthquake={eq}
                     userLocation={userLocation}
-                    onClick={() => setSelectedEarthquake(eq)}
+                    onClick={() => openEarthquake(eq)}
                   />
                 ))}
               </div>
@@ -254,7 +255,7 @@ export function MyNeighborhood({ historicalEarthquakes, isLoadingHistorical = fa
       {selectedEarthquake && (
         <EarthquakeDetailModal
           earthquake={selectedEarthquake}
-          onClose={() => setSelectedEarthquake(null)}
+          onClose={closeEarthquake}
           breadcrumb="My Neighborhood"
           allEarthquakes={historicalEarthquakes}
         />

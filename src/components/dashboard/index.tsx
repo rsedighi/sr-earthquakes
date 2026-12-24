@@ -25,6 +25,7 @@ import { QuickReportButton } from '@/components/community-hub';
 import { QuickReportModal } from '@/components/quick-report-modal';
 import { FeedbackModal } from '@/components/feedback-modal';
 import { EarthquakeDetailModal } from '@/components/earthquake-detail-modal';
+import { isEarthquakePopupOpen, useEarthquakePopup } from '@/hooks/use-earthquake-popup';
 import { trackAction } from '@/lib/telemetry';
 import { MonitorAreaCard } from '@/components/monitor-area';
 
@@ -64,7 +65,7 @@ export function Dashboard({ historicalSummary, initialTab = 'live', initialFeed 
 
   // --- Shared UI state ---
   const [selectedEarthquake, setSelectedEarthquake] = useState<Earthquake | null>(null);
-  const [detailEarthquake, setDetailEarthquake] = useState<Earthquake | null>(null);
+  const { earthquake: detailEarthquake, open: openDetail, close: closeDetail } = useEarthquakePopup();
   const [showQuickReport, setShowQuickReport] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showCitySelector, setShowCitySelector] = useState(false);
@@ -89,7 +90,8 @@ export function Dashboard({ historicalSummary, initialTab = 'live', initialFeed 
       document.body.style.top = `-${scrollY}px`;
 
       const handleEscape = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
+        // The quake popup sits on top and handles its own Escape.
+        if (e.key === 'Escape' && !isEarthquakePopupOpen()) {
           setShowCitySelector(false);
           setShowAllQuakes(false);
         }
@@ -101,7 +103,7 @@ export function Dashboard({ historicalSummary, initialTab = 'live', initialFeed 
         document.body.style.position = '';
         document.body.style.width = '';
         document.body.style.top = '';
-        window.scrollTo(0, scrollY);
+        window.scrollTo({ top: scrollY, behavior: 'instant' });
         document.removeEventListener('keydown', handleEscape);
       };
     }
@@ -506,7 +508,7 @@ export function Dashboard({ historicalSummary, initialTab = 'live', initialFeed 
             myCityLoaded={myCityLoaded}
             selectedEarthquake={selectedEarthquake}
             onSelectEarthquake={setSelectedEarthquake}
-            onViewDetail={setDetailEarthquake}
+            onViewDetail={openDetail}
             onSetCity={() => openCitySelector('live_hero')}
             onReportFelt={() => setShowQuickReport(true)}
             onShowAllQuakes={() => setShowAllQuakes(true)}
@@ -588,15 +590,6 @@ export function Dashboard({ historicalSummary, initialTab = 'live', initialFeed 
         isOpen={showFeedbackModal}
         onClose={() => setShowFeedbackModal(false)}
       />
-
-      {detailEarthquake && (
-        <EarthquakeDetailModal
-          earthquake={detailEarthquake}
-          onClose={() => setDetailEarthquake(null)}
-          breadcrumb="Recent Earthquakes"
-          allEarthquakes={allHistoricalQuakes}
-        />
-      )}
 
       {/* City Selector Modal */}
       {showCitySelector && (
@@ -729,6 +722,10 @@ export function Dashboard({ historicalSummary, initialTab = 'live', initialFeed 
                     earthquake={eq} 
                     isNew={i === 0 && Date.now() - eq.timestamp < 60 * 60 * 1000}
                     isSelected={selectedEarthquake?.id === eq.id}
+                    onClick={() => {
+                      setSelectedEarthquake(eq);
+                      openDetail(eq);
+                    }}
                     userLocation={myCity ? { lat: myCity.lat, lon: myCity.lon } : null}
                   />
                 ))}
@@ -745,6 +742,16 @@ export function Dashboard({ historicalSummary, initialTab = 'live', initialFeed 
             </div>
           </div>
         </div>
+      )}
+
+      {/* After the All Earthquakes list so it opens on top and closes back to it */}
+      {detailEarthquake && (
+        <EarthquakeDetailModal
+          earthquake={detailEarthquake}
+          onClose={closeDetail}
+          breadcrumb="Recent Earthquakes"
+          allEarthquakes={allHistoricalQuakes}
+        />
       )}
     </div>
   );
