@@ -730,11 +730,6 @@ export function Dashboard({ historicalSummary, initialTab = 'live', initialFeed 
                     isNew={i === 0 && Date.now() - eq.timestamp < 60 * 60 * 1000}
                     isSelected={selectedEarthquake?.id === eq.id}
                     userLocation={myCity ? { lat: myCity.lat, lon: myCity.lon } : null}
-                    onClick={() => {
-                      setSelectedEarthquake(eq);
-                      setDetailEarthquake(eq);
-                      setShowAllQuakes(false);
-                    }}
                   />
                 ))}
               </div>
