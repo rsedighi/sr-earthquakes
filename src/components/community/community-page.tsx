@@ -142,7 +142,7 @@ function QuakePicker({ quakes, selected, now, onSelect }: { quakes: CommunityQua
         {quakes.map((q) => {
           const current = selected.ids.includes(q.id);
           return (
-            <li key={q.id} className="w-40 shrink-0 snap-start scroll-ml-4">
+            <li key={q.id} className="w-48 shrink-0 snap-start scroll-ml-4">
               <button
                 onClick={() => onSelect(q.id)}
                 aria-pressed={current}
