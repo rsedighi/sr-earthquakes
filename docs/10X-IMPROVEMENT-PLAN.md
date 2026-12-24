@@ -39,7 +39,7 @@ When progress changes, update this block:
 
 | Field | Value |
 | --- | --- |
-| Last updated | November 13, 2026 |
+| Last updated | December 24, 2026 |
 | Current phase | Phase 0 - Measurement foundation (Cloudflare) + Phase 1 quick wins |
 | Current owner | TBD |
 | Next review | TBD |
@@ -1098,6 +1098,9 @@ Also fixed while getting `astro check` to zero errors (verify after deploy):
   at a missing `/og-image.png` (served a 307) and JSON-LD at a 404 route. Fixed (5.3).
 - `getNearestCity` reversed compass directions twice ("NW of Livermore" for a quake
   USGS places SE of Livermore); affected every `formattedLocation` in the UI.
+- Recent Quakes and Felt By Community list items opened a modal and left the
+  address bar on `/`. Those rows and cards now use real `/earthquake/[id]` links
+  so the URL is shareable. Map pins still use the in-map popup.
 
 ---
 

@@ -8,19 +8,18 @@ import { getRegionById, getLocationContext } from '@/lib/regions';
 import { getMagnitudeColor, getMagnitudeLabel } from '@/lib/analysis';
 import { formatDepthDeep, formatDistance } from '@/lib/units';
 import { useUnits } from '@/lib/unit-context';
+import { earthquakePagePath } from '@/lib/share-copy';
 import { getDistanceKmLocal } from './utils';
 
 export function CompactEarthquakeRow({ 
   earthquake, 
   isNew,
   isSelected,
-  onClick,
   userLocation,
 }: { 
   earthquake: Earthquake; 
   isNew?: boolean;
   isSelected?: boolean;
-  onClick?: () => void;
   userLocation?: { lat: number; lon: number } | null;
 }) {
   const { unitSystem } = useUnits();
@@ -57,13 +56,16 @@ export function CompactEarthquakeRow({
     }
   })();
 
+  const locationLabel = locationContext.formattedLocation || earthquake.place?.split(',')[0] || 'Bay Area';
+
   return (
-    <button 
-      className={`w-full flex items-center gap-3 px-3 py-2.5 text-left transition-all relative
+    <a
+      href={earthquakePagePath(earthquake.id)}
+      aria-label={`M${formattedMag} earthquake ${locationLabel}`}
+      className={`w-full flex items-center gap-3 px-3 py-2.5 text-left no-underline text-inherit transition-all relative
         ${isVeryRecent ? 'bg-green-500/10 animate-pulse-subtle' : isNew ? 'bg-white/[0.06]' : 'hover:bg-white/[0.03]'}
         ${isSelected ? 'bg-white/[0.06]' : ''}
         ${isVeryRecent ? 'border-l-2 border-green-500' : ''}`}
-      onClick={onClick}
     >
       <div 
         className={`text-lg font-light tabular-nums w-10 text-center flex-shrink-0 ${isVeryRecent ? 'animate-bounce-subtle' : ''}`}
@@ -74,7 +76,7 @@ export function CompactEarthquakeRow({
 
       <div className="flex-1 min-w-0">
         <div className="text-sm text-white truncate flex items-center gap-2">
-          <span>{locationContext.formattedLocation || earthquake.place?.split(',')[0] || 'Bay Area'}</span>
+          <span>{locationLabel}</span>
           {isVeryRecent && (
             <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-green-500/20 text-green-400 border border-green-500/30 animate-pulse uppercase tracking-wide">
               New
@@ -106,7 +108,7 @@ export function CompactEarthquakeRow({
           <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500" />
         </span>
       )}
-    </button>
+    </a>
   );
 }
 
