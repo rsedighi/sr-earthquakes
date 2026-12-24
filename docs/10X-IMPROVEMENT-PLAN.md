@@ -1093,6 +1093,9 @@ Also fixed while getting `astro check` to zero errors (verify after deploy):
 - `/api/ai-summary` threw `ReferenceError: trackAiSummary is not defined` on every call.
 - Comment replies posted as top-level comments (UI used Mongo-era `_id`; D1 returns `id`),
   and newly posted comments never appeared (UI waited for a removed Pusher event).
+- Community thread replies posted to `/api/forum/posts`, which does not exist, and failed
+  silently; threads also loaded without their posts. The UI now uses
+  `/api/forum/threads/:id/reply`, loads all posts, reads `id`, and shows posting errors.
 - `/region/:unknown` called `Astro.redirect` with status 404; now returns a 404 response.
 - Share cards were broken since the Astro migration: every page pointed `og:image`
   at a missing `/og-image.png` (served a 307) and JSON-LD at a 404 route. Fixed (5.3).

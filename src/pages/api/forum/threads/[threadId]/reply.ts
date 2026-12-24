@@ -29,7 +29,7 @@ export const POST: APIRoute = async ({ request, locals, params }) => {
     if (thread.isLocked) return Response.json({ error: 'Thread is locked' }, { status: 403 });
 
     const post = await createForumPost(env.DB, {
-      threadId,
+      threadId:     thread.id, // the URL may carry the slug
       parentPostId: parentPostId as string | undefined,
       author:       (author  as string).trim(),
       authorLocation: (authorLocation as string | undefined)?.trim(),
