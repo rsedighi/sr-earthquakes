@@ -2,6 +2,7 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { MonitorAreaIsland } from '@/components/monitor-area-island';
 import { ShareEarthquake } from '@/components/share-earthquake';
+import { QuakeCommentsIsland, QuakeMapIsland } from '@/components/quake-page-islands';
 import { fetchEarthquakeDetail } from '@/lib/usgs-detail';
 import { earthquakeShareCopy } from '@/lib/share-copy';
 import { getMagnitudeColor, getMagnitudeLabel } from '@/lib/analysis';
@@ -149,6 +150,12 @@ const usgsUrl = earthquake.url || `https://earthquake.usgs.gov/earthquakes/event
         </div>
       </div>
 
+      <!-- Epicenter map -->
+      <section class="bg-neutral-900 rounded-xl p-4 border border-white/10 mb-8" aria-labelledby="epicenter-heading">
+        <h2 id="epicenter-heading" class="text-xl font-bold mb-4">Epicenter Location</h2>
+        <QuakeMapIsland client:visible earthquake={{ ...earthquake, url: usgsUrl }} />
+      </section>
+
       <!-- Share card (OG image) -->
       <div class="mb-8">
         <ShareEarthquake client:visible id={earthquake.id} url={pageUrl} magnitude={earthquake.magnitude} place={earthquake.place} timestamp={earthquake.timestamp} />
@@ -158,6 +165,15 @@ const usgsUrl = earthquake.url || `https://earthquake.usgs.gov/earthquakes/event
       <div class="mb-8">
         <MonitorAreaIsland client:visible city={nearestCity} source="earthquake" headline={nearestCity ? `Get alerts for the next one near ${nearestCity}` : "Get alerts for the next one near you"} />
       </div>
+
+      <!-- Community reports -->
+      <section id="comments" class="bg-neutral-900 bg-gradient-to-b from-amber-500/20 to-neutral-900 rounded-xl p-4 sm:p-6 border border-white/10 mb-8 scroll-mt-24" aria-labelledby="comments-heading">
+        <h2 id="comments-heading" class="text-xl font-bold mb-1">Did you feel this earthquake?</h2>
+        <p class="text-sm text-neutral-400 mb-4">
+          Share your experience with the community. Your report helps others understand how it was felt in different areas.
+        </p>
+        <QuakeCommentsIsland client:visible earthquakeId={earthquake.id} />
+      </section>
 
       <!-- Location Info -->
       <div class="bg-neutral-900 rounded-xl p-6 border border-white/10 mb-8">
