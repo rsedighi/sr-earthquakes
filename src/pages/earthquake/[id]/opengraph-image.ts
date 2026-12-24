@@ -1,6 +1,8 @@
 import type { APIRoute } from 'astro';
 import { cachedImage, renderPng } from '@/lib/og';
 import { EarthquakeCard, OG_SIZE, SQUARE_SIZE } from '@/lib/og-cards';
+import { getFeltHere } from '@/lib/d1';
+import { combineFelt } from '@/lib/felt';
 import { fetchEarthquakeDetail } from '@/lib/usgs-detail';
 
 /**
@@ -10,8 +12,12 @@ import { fetchEarthquakeDetail } from '@/lib/usgs-detail';
  * (e.g. M2.1 -> M2.5) produce a fresh image instead of a stale one.
  */
 export const GET: APIRoute = async ({ params, url, locals }) => {
-  const quake = await fetchEarthquakeDetail(params.id!, 3000);
-  if (!quake) return new Response('Earthquake not found', { status: 404 });
+  const [detail, feltHere] = await Promise.all([
+    fetchEarthquakeDetail(params.id!, 3000),
+    getFeltHere(locals.runtime?.env?.DB),
+  ]);
+  if (!detail) return new Response('Earthquake not found', { status: 404 });
+  const quake = combineFelt({ ...detail, feltHere: feltHere[detail.id] });
 
   const square = url.searchParams.get('size') === 'square';
   const units = url.searchParams.get('units') === 'metric' ? 'metric' : 'imperial';

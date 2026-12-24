@@ -3,7 +3,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import { CommunityPage } from '@/components/community/community-page';
 import { getCommunityOverview } from '@/lib/community';
 
-const overview = await getCommunityOverview(Astro.locals.runtime.env.DB, Astro.url.searchParams.get('quake'));
+const overview = await getCommunityOverview(Astro.locals.runtime.env.DB, Astro.locals.runtime.env.EARTHQUAKE_KV, Astro.url.searchParams.get('quake'));
 ---
 
 <BaseLayout

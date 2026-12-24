@@ -2,6 +2,8 @@
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { HistoryFeed } from '@/components/history-feed';
 import { loadHistoricalEarthquakes, getHistoricalSummary } from '@/lib/historical';
+import { getFeltHere } from '@/lib/d1';
+import { combineFelt } from '@/lib/felt';
 import { loadAllEarthquakes } from '@/lib/server-data';
 import { getRegionById } from '@/lib/regions';
 import { getEarthquakesSince, HISTORICAL_CUTOFF_MS } from '@/lib/earthquakes-db';
@@ -11,13 +13,14 @@ const { env } = Astro.locals.runtime;
 
 // Pull historical data + summary + post-cutoff D1 data in parallel. Fall back
 // to the USGS week feed if HISTORICAL_R2 is empty (not yet uploaded).
-const [r2Quakes, summary, weekQuakes, recentQuakes] = await Promise.all([
+const [r2Quakes, summary, weekQuakes, recentQuakes, feltHere] = await Promise.all([
   loadHistoricalEarthquakes(env.HISTORICAL_R2),
   getHistoricalSummary(env.HISTORICAL_R2, env.EARTHQUAKE_KV, env.DB),
   loadAllEarthquakes('all_week'),
   env.DB
     ? getEarthquakesSince(env.DB, HISTORICAL_CUTOFF_MS)
     : Promise.resolve([] as Earthquake[]),
+  getFeltHere(env.DB),
 ]);
 
 // Merge R2 (historical) + D1 (post-cutoff), dedupe by id, newest first.
@@ -35,7 +38,7 @@ const historicalQuakes = merged;
 const allQuakes = historicalQuakes.length > 0 ? historicalQuakes : weekQuakes;
 const hasHistorical = historicalQuakes.length > 0;
 
-const top25 = allQuakes.slice(0, 25).map(eq => ({
+const top25 = allQuakes.slice(0, 25).map(q => combineFelt({ ...q, feltHere: feltHere[q.id] })).map(eq => ({
   id: eq.id,
   magnitude: eq.magnitude,
   place: eq.place,

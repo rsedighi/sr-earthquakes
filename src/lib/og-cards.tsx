@@ -194,7 +194,7 @@ export function EarthquakeCard({ quake, square = false, units = 'imperial' }: { 
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: square ? 'center' : 'space-between', gap: 16, flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', justifyContent: square ? 'center' : 'flex-start' }}>
-          {quake.felt ? <Pill color="#a3a3a3">{`${quake.felt.toLocaleString('en-US')} felt reports`}</Pill> : null}
+          {quake.felt ? <Pill color="#a3a3a3">{`${quake.felt.toLocaleString('en-US')} felt it`}</Pill> : null}
           {region && <Pill color={region.color}>{`${region.areaCode} · ${region.name.split(' / ')[0]}`}</Pill>}
         </div>
         {!square && (

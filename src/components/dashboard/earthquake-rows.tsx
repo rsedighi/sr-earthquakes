@@ -100,7 +100,7 @@ export function CompactEarthquakeRow({
           {earthquake.felt && earthquake.felt > 0 && (
             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/25">
               <Users className="w-3 h-3" />
-              <span className="font-medium">{earthquake.felt}</span>
+              <span className="whitespace-nowrap font-medium">{earthquake.felt.toLocaleString('en-US')} felt it</span>
             </span>
           )}
         </div>

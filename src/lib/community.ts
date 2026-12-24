@@ -6,6 +6,8 @@
 import { rowToComment, type Comment } from './d1';
 import { fetchEarthquakeDetail } from './usgs-detail';
 import { kmBetween } from './regions';
+import { getLastKnownEarthquakeFeed } from './kv';
+import type { USGSResponse } from './types';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -21,6 +23,10 @@ export interface CommunityQuake {
   longitude: number;
   depth: number;
   reports: number;
+  /** Said here that they felt it (`reports` also counts plain comments). */
+  feltHere: number;
+  /** Told USGS they felt it. */
+  usgsFelt: number;
   lastReportAt: number | null;
 }
 
@@ -56,13 +62,16 @@ interface QuakeRow {
   longitude: number;
   depth: number | null;
   reports: number;
+  felt_here: number;
   last_report_at: number | null;
 }
 
 const QUAKE_COLUMNS = 'e.id, e.magnitude, e.place, e.time_ms, e.latitude, e.longitude, e.depth';
 // "I didn't feel it" is a one-tap tally: shown on its quake, but it never makes a quake look talked about.
 const NOT_TALLY = '(c.intensity IS NULL OR c.intensity > 1)';
+const FELT = '(c.felt_it = 1 AND (c.intensity IS NULL OR c.intensity > 1))';
 const REPORT_COLUMNS = `(SELECT COUNT(*) FROM comments c WHERE c.earthquake_id = e.id AND c.parent_id IS NULL AND c.hidden = 0 AND ${NOT_TALLY}) AS reports,
+  (SELECT COUNT(*) FROM comments c WHERE c.earthquake_id = e.id AND c.parent_id IS NULL AND c.hidden = 0 AND ${FELT}) AS felt_here,
   (SELECT MAX(created_at) FROM comments c WHERE c.earthquake_id = e.id AND c.parent_id IS NULL AND c.hidden = 0 AND ${NOT_TALLY}) AS last_report_at`;
 
 function toQuake(r: QuakeRow): CommunityQuake {
@@ -76,6 +85,8 @@ function toQuake(r: QuakeRow): CommunityQuake {
     longitude: r.longitude,
     depth: r.depth ?? 0,
     reports: r.reports,
+    feltHere: r.felt_here,
+    usgsFelt: 0,
     lastReportAt: r.last_report_at,
   };
 }
@@ -94,6 +105,7 @@ export function mergeDuplicates(quakes: CommunityQuake[]): CommunityQuake[] {
     } else if (!match.ids.includes(quake.id)) {
       match.ids = [...match.ids, quake.id];
       match.reports += quake.reports;
+      match.feltHere += quake.feltHere;
       match.lastReportAt = Math.max(match.lastReportAt ?? 0, quake.lastReportAt ?? 0) || null;
     }
   }
@@ -118,12 +130,19 @@ function pickFeatured(recent: CommunityQuake[], reported: CommunityQuake[], now:
   return best(fresh, (q) => q.magnitude - hoursAgo(q) * 0.5) ?? best(discussed, (q) => q.reports) ?? reported[0] ?? recent[0] ?? null;
 }
 
-export async function getCommunityOverview(db: D1Database, requestedId?: string | null): Promise<CommunityOverview> {
+/** USGS felt counts for this week's quakes, from the feed the site already caches. */
+async function weekUsgsFelt(kv?: KVNamespace): Promise<Map<string, number>> {
+  const feed = kv ? await getLastKnownEarthquakeFeed<USGSResponse>(kv, 'all_week').catch(() => null) : null;
+  return new Map((feed?.features ?? []).map((f) => [f.id, f.properties?.felt ?? 0]));
+}
+
+export async function getCommunityOverview(db: D1Database, kv: KVNamespace | undefined, requestedId?: string | null): Promise<CommunityOverview> {
   const now = Date.now();
+  const usgsFeltLoading = weekUsgsFelt(kv);
   const [recentRows, reportedRows, feedRows, weekQuakes, weekReports] = await db.batch<Record<string, unknown>>([
     db.prepare(`SELECT ${QUAKE_COLUMNS}, ${REPORT_COLUMNS} FROM earthquakes e
                 WHERE e.time_ms >= ? ORDER BY e.time_ms DESC LIMIT 200`).bind(now - 7 * DAY),
-    db.prepare(`SELECT ${QUAKE_COLUMNS}, COUNT(*) AS reports, MAX(c.created_at) AS last_report_at
+    db.prepare(`SELECT ${QUAKE_COLUMNS}, COUNT(*) AS reports, SUM(${FELT}) AS felt_here, MAX(c.created_at) AS last_report_at
                 FROM comments c JOIN earthquakes e ON e.id = c.earthquake_id
                 WHERE c.created_at >= ? AND c.parent_id IS NULL AND c.hidden = 0 AND ${NOT_TALLY}
                 GROUP BY e.id ORDER BY e.time_ms DESC LIMIT 100`).bind(now - 30 * DAY),
@@ -137,10 +156,20 @@ export async function getCommunityOverview(db: D1Database, requestedId?: string 
 
   const recent = mergeDuplicates((recentRows.results as unknown as QuakeRow[]).map(toQuake));
   const reported = mergeDuplicates((reportedRows.results as unknown as QuakeRow[]).map(toQuake));
+  const usgsFelt = await usgsFeltLoading;
+  // Duplicate ids describe the same people, so take the larger count.
+  const withUsgs = (q: CommunityQuake) => { q.usgsFelt = Math.max(0, ...q.ids.map((id) => usgsFelt.get(id) ?? 0)); };
+  recent.forEach(withUsgs);
+  reported.forEach(withUsgs);
   const featured = pickFeatured(recent, reported, now);
 
   const known = (id: string) => [...recent, ...reported].find((q) => q.ids.includes(id));
   const selected = requestedId ? known(requestedId) ?? (await loadQuake(db, requestedId)) ?? featured : featured;
+
+  // Older quakes have left the week feed, so ask USGS about the one being viewed.
+  if (selected && !selected.usgsFelt && !selected.ids.some((id) => usgsFelt.has(id))) {
+    selected.usgsFelt = (await fetchEarthquakeDetail(selected.id, 1500))?.felt ?? 0;
+  }
 
   const [reports, cluster] = selected
     ? await Promise.all([loadReports(db, selected.ids), loadCluster(db, selected)])
@@ -189,7 +218,7 @@ async function loadQuake(db: D1Database, id: string): Promise<CommunityQuake | n
 
   const detail = await fetchEarthquakeDetail(id, 3000);
   if (!detail) return null;
-  return toQuake({ ...detail, time_ms: detail.timestamp, reports: 0, last_report_at: null });
+  return toQuake({ ...detail, time_ms: detail.timestamp, reports: 0, felt_here: 0, last_report_at: null });
 }
 
 async function loadReports(db: D1Database, ids: string[]): Promise<Comment[]> {

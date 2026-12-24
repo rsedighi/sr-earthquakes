@@ -1125,6 +1125,10 @@ Also fixed while getting `astro check` to zero errors (verify after deploy):
 - Quake pop-up rebuilt: full screen on phones, "Did you feel it?" and comments ahead of the stats,
   and stats in plain English (`src/lib/quake-facts.ts`) in place of TNT, USGS significance and raw
   coordinates. Nearby quakes never showed on the Live tab because the pop-up got the History-only list.
+- Two competing felt counts (USGS on lists, Bay Tremor in the pop-up) are now one: `combineFelt` adds
+  them where data enters the UI, and APIs send `feltHere` beside the raw USGS `felt`. D1 never
+  refreshed USGS counts after a quake was first saved; the cron now does.
+- The pop-up's stats list gave way to a chart of the week's quakes with this one highlighted.
 - iPhones zoomed the page into any field under 16px (city search focuses itself) and stayed zoomed;
   fields are now 16px on touch devices.
 

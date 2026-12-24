@@ -101,9 +101,9 @@ export function featuresToInsertable(features: USGSFeature[]): Array<{
 }
 
 /**
- * Insert (or ignore on conflict) a batch of earthquakes into D1.
- * Returns { inserted, attempted } — `inserted` may be less than `attempted`
- * because duplicates are silently skipped (idempotent).
+ * Insert a batch of earthquakes into D1. Known quakes only get their USGS felt
+ * count refreshed, since people keep reporting for days (idempotent).
+ * Returns { inserted, attempted }: `inserted` counts rows added or refreshed.
  *
  * D1 caps a single statement at ~100 bound params, so this batches via
  * `db.batch()` with one prepared statement per row (D1 pipelines them).
@@ -119,7 +119,8 @@ export async function upsertEarthquakes(
     `INSERT INTO earthquakes
        (id, magnitude, place, time_ms, latitude, longitude, depth, felt, significance, url, region, source, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'usgs', ?)
-     ON CONFLICT(id) DO NOTHING`,
+     ON CONFLICT(id) DO UPDATE SET felt = excluded.felt
+       WHERE excluded.felt IS NOT NULL AND excluded.felt IS NOT earthquakes.felt`,
   );
 
   // Chunk to stay well under D1's per-batch statement limit.

@@ -1,5 +1,6 @@
 'use client';
 
+import { combineFelt } from '@/lib/felt';
 import { useState, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { formatDistanceToNow } from 'date-fns';
@@ -60,7 +61,7 @@ function HistoryFeedInner({ initialData, totalCount }: HistoryFeedProps) {
       if (!res.ok) throw new Error('Failed to fetch');
       const data = await res.json() as { earthquakes: Array<SerializedEarthquake & { time: string }> };
       const quakes: Earthquake[] = data.earthquakes.map(
-        (eq) => ({
+        (eq) => combineFelt({
           ...eq,
           time: new Date(eq.time),
         })

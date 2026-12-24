@@ -6,11 +6,12 @@ import { useMyCity } from '@/hooks/use-my-city';
 import { useQuakeReports } from '@/hooks/use-quake-reports';
 import { getMagnitudeColor } from '@/lib/analysis';
 import type { CommunityFeedItem, CommunityOverview, CommunityQuake } from '@/lib/community';
-import { FELT_INTENSITIES, NOT_FELT, findCity, isDefaultReportText, summarizeReports, type ReportSummary } from '@/lib/felt';
+import { findCity, isDefaultReportText, summarizeReports } from '@/lib/felt';
 import { kmBetween } from '@/lib/regions';
 import { trackAction } from '@/lib/telemetry';
 import { UnitProvider, useUnits } from '@/lib/unit-context';
 import { formatDistance, formatPlaceDistance } from '@/lib/units';
+import { FeltSummary } from './felt-summary';
 import { FeltPrompt } from './felt-prompt';
 import { ReportList, StrengthTag, clockTime, timeAgo } from './report-list';
 
@@ -152,7 +153,7 @@ function QuakePicker({ quakes, selected, now, onSelect }: { quakes: CommunityQua
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium text-white">{clockTime(q.timestamp, now)}</span>
                   <span className="block truncate text-xs text-neutral-300">{q.place.replace(/^.* of /, '').replace(/, (CA|California)$/, '')}</span>
-                  <span className="block truncate text-xs text-neutral-400">{q.reports === 0 ? 'No reports yet' : q.reports === 1 ? '1 report' : `${q.reports} reports`}</span>
+                  <span className="block truncate text-xs text-neutral-400">{q.feltHere + q.usgsFelt === 0 ? 'No reports yet' : `${(q.feltHere + q.usgsFelt).toLocaleString('en-US')} felt it`}</span>
                 </span>
               </button>
             </li>
@@ -191,17 +192,9 @@ function QuakeView({ quake, data, now, onSelect }: { quake: CommunityQuake; data
             </div>
           </div>
 
-          <p className="mt-6 text-xl font-semibold text-white" aria-live="polite">
-            {summary.felt > 0 ? (
-              <>
-                {summary.felt} {summary.felt === 1 ? 'person' : 'people'} felt this
-                {summary.notFelt > 0 && <span className="font-normal text-neutral-300">, {summary.notFelt} didn&apos;t</span>}
-              </>
-            ) : summary.notFelt > 0 ? `${summary.notFelt} ${summary.notFelt === 1 ? 'person' : 'people'} didn't feel this. No one has said they did.`
-              : now - quake.timestamp < 3_600_000 ? 'Just happened. Be the first to say what it was like.'
-              : 'No one has said they felt this one. Did you?'}
-          </p>
-          <StrengthBar summary={summary} />
+          <div className="mt-6">
+            <FeltSummary summary={summary} usgsFelt={quake.usgsFelt} timestamp={quake.timestamp} now={now} />
+          </div>
 
           <div className="mt-6">
             <FeltPrompt earthquakeId={quake.id} aliases={quake.ids} source="community" onReported={add} />
@@ -235,26 +228,6 @@ function QuakeView({ quake, data, now, onSelect }: { quake: CommunityQuake; data
           <a href="/my-area" className="font-medium text-amber-300 hover:text-amber-200">Get alerts for your area</a>
         </p>
       </aside>
-    </div>
-  );
-}
-
-function StrengthBar({ summary }: { summary: ReportSummary }) {
-  const levels = FELT_INTENSITIES.filter((i) => i.level !== NOT_FELT && summary.intensities[i.level]);
-  if (levels.length === 0) return null;
-  return (
-    <div className="mt-3">
-      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
-        {levels.map((i) => <span key={i.level} style={{ flexGrow: summary.intensities[i.level], backgroundColor: i.color }} />)}
-      </div>
-      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-300">
-        {levels.map((i) => (
-          <li key={i.level} className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: i.color }} aria-hidden="true" />
-            {i.label} <span className="tabular-nums text-white">{summary.intensities[i.level]}</span>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

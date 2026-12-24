@@ -151,7 +151,7 @@ export function generateEarthquakeArticleSchema(earthquake: {
   }
   
   // Generate rich description
-  const feltText = earthquake.felt ? ` Felt by ${earthquake.felt} people.` : '';
+  const feltText = earthquake.felt ? ` Felt by ${earthquake.felt} ${earthquake.felt === 1 ? 'person' : 'people'}.` : '';
   const description = `A magnitude ${earthquake.magnitude.toFixed(1)} earthquake was recorded ${earthquake.place} at ${earthquake.depth.toFixed(1)}km depth on ${date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}.${feltText} View seismic data, location map, and community reports.`;
   
   return {

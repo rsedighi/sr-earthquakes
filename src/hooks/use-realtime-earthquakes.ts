@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { Earthquake, EarthquakeFeedSnapshot, FeedState } from '@/lib/types';
+import { combineFelt } from '@/lib/felt';
 import { getRegionForCoordinates } from '@/lib/regions';
 import { trackAction, trackError } from '@/lib/telemetry';
 
@@ -13,6 +14,7 @@ interface USGSFeature {
     time: number;
     url: string;
     felt: number | null;
+    feltHere?: number;
     sig: number;
   };
   geometry: {
@@ -52,7 +54,7 @@ function convertFeature(feature: USGSFeature): Earthquake {
     ? feature.properties.time
     : Date.now();
 
-  return {
+  return combineFelt({
     id: feature.id,
     magnitude: mag,
     place: feature.properties?.place || 'Bay Area',
@@ -62,10 +64,11 @@ function convertFeature(feature: USGSFeature): Earthquake {
     longitude,
     depth: typeof depth === 'number' && !isNaN(depth) ? depth : 0,
     felt: feature.properties?.felt ?? null,
+    feltHere: feature.properties?.feltHere,
     significance: feature.properties?.sig ?? 0,
     url: feature.properties?.url || (feature.id ? `https://earthquake.usgs.gov/earthquakes/eventpage/${feature.id}` : 'https://earthquake.usgs.gov/'),
     region: getRegionForCoordinates(latitude, longitude),
-  };
+  });
 }
 
 type PushedQuakes = Map<string, { earthquake: Earthquake; receivedAt: number }>;

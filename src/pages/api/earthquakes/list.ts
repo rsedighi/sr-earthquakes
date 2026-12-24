@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { loadHistoricalEarthquakes } from '@/lib/historical';
 import { getEarthquakesSince, HISTORICAL_CUTOFF_MS } from '@/lib/earthquakes-db';
+import { getFeltHere } from '@/lib/d1';
 import type { Earthquake } from '@/lib/types';
 
 /**
@@ -24,6 +25,7 @@ export const GET: APIRoute = async ({ request, locals }) => {
   const recentOnly = url.searchParams.get('recent') === 'true';
 
   try {
+    const feltHere = await getFeltHere(env.DB);
     if (recentOnly) {
       const recent = env.DB
         ? await getEarthquakesSince(env.DB, HISTORICAL_CUTOFF_MS, { minMagnitude: minMag })
@@ -31,7 +33,7 @@ export const GET: APIRoute = async ({ request, locals }) => {
       const rows = limit > 0 ? recent.slice(0, limit) : recent;
       return Response.json(
         {
-          earthquakes: rows.map((eq) => ({ ...eq, time: eq.time.toISOString() })),
+          earthquakes: rows.map((eq) => ({ ...eq, feltHere: feltHere[eq.id], time: eq.time.toISOString() })),
           count: rows.length,
         },
         { headers: { 'Cache-Control': 'public, max-age=60, s-maxage=300' } },
@@ -67,6 +69,7 @@ export const GET: APIRoute = async ({ request, locals }) => {
     // `time` is a Date object — serialize to ISO so the client can rehydrate.
     const serialized = quakes.map((eq) => ({
       ...eq,
+      feltHere: feltHere[eq.id],
       time: eq.time.toISOString(),
     }));
 

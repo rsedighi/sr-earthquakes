@@ -8,7 +8,10 @@ export interface Earthquake {
   latitude: number;
   longitude: number;
   depth: number;
+  /** Everyone who felt it: USGS reports, plus Bay Tremor's once `combineFelt` has run. */
   felt: number | null;
+  /** The Bay Tremor part of `felt`. APIs send it beside the raw USGS count. */
+  feltHere?: number;
   significance: number;
   url: string;
   region: string;

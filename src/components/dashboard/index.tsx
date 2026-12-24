@@ -12,6 +12,7 @@ import {
   Navigation,
 } from 'lucide-react';
 
+import { combineFelt } from '@/lib/felt';
 import type { Earthquake } from '@/lib/types';
 import { getRegionById } from '@/lib/regions';
 import { useRealtimeEarthquakes } from '@/hooks/use-realtime-earthquakes';
@@ -155,8 +156,8 @@ export function Dashboard({ historicalSummary, initialTab = 'live', initialFeed 
     try {
       const res = await fetch(`/api/earthquakes/list?all=true`);
       if (res.ok) {
-        const data = await res.json() as { earthquakes: Array<{ id: string; magnitude: number; place: string; time: string; timestamp: number; latitude: number; longitude: number; depth: number; felt: number | null; significance: number; url: string; region: string; }> };
-        const quakes = data.earthquakes.map((eq: { id: string; magnitude: number; place: string; time: string; timestamp: number; latitude: number; longitude: number; depth: number; felt: number | null; significance: number; url: string; region: string; }) => ({
+        const data = await res.json() as { earthquakes: Array<{ id: string; magnitude: number; place: string; time: string; timestamp: number; latitude: number; longitude: number; depth: number; felt: number | null; feltHere?: number; significance: number; url: string; region: string; }> };
+        const quakes = data.earthquakes.map((eq: { id: string; magnitude: number; place: string; time: string; timestamp: number; latitude: number; longitude: number; depth: number; felt: number | null; feltHere?: number; significance: number; url: string; region: string; }) => combineFelt({
           ...eq,
           time: new Date(eq.time),
         }));

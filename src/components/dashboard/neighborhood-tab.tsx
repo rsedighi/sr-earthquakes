@@ -1,5 +1,6 @@
 'use client';
 
+import { combineFelt } from '@/lib/felt';
 import { useState, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import type { Earthquake } from '@/lib/types';
@@ -60,7 +61,7 @@ function NeighborhoodTabInner() {
         const data = (await res.json()) as {
           earthquakes: Array<Omit<Earthquake, 'time'> & { time: string }>;
         };
-        const quakes: Earthquake[] = data.earthquakes.map(eq => ({
+        const quakes: Earthquake[] = data.earthquakes.map(eq => combineFelt({
           ...eq,
           time: new Date(eq.time),
         }));

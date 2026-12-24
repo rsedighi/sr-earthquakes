@@ -127,3 +127,11 @@ export function summarizeReports(reports: FeltReport[]): ReportSummary {
       .sort((a, b) => b.felt - a.felt || b.notFelt - a.notFelt),
   };
 }
+
+/**
+ * One number for "how many felt it". APIs keep `felt` as the raw USGS count (the
+ * iPhone app labels it that way), so call this once, where the data enters the UI.
+ */
+export function combineFelt<T extends { felt: number | null; feltHere?: number }>(quake: T): T {
+  return { ...quake, felt: (quake.felt ?? 0) + (quake.feltHere ?? 0) || null };
+}

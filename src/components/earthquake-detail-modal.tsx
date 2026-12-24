@@ -8,13 +8,14 @@ import type { Earthquake } from '@/lib/types';
 import { getLocationContext } from '@/lib/regions';
 import { getMagnitudeColor, getMagnitudeLabel } from '@/lib/analysis';
 import { formatDepth, formatDistance, formatPlaceDistance, formatRadius } from '@/lib/units';
-import { energyInHomePower, formatCoordinates, magnitudeMeaning, plainPlace, weekRank } from '@/lib/quake-facts';
+import { formatCoordinates, magnitudeMeaning, plainPlace } from '@/lib/quake-facts';
 import { earthquakePagePath } from '@/lib/share-copy';
 import { trackAction } from '@/lib/telemetry';
 import { useUnits } from '@/lib/unit-context';
 import { useShareQuake } from '@/hooks/use-share-quake';
 import { getDistanceKm } from './address-search';
 import { CommentThread } from './comment-thread';
+import { WeekChart } from './week-chart';
 
 const EarthquakeDetailMap = dynamic(
   () => import('./earthquake-detail-map').then((mod) => mod.EarthquakeDetailMap),
@@ -107,7 +108,6 @@ export function EarthquakeDetailModal({ earthquake, onClose, allEarthquakes = []
     [allEarthquakes, earthquake],
   );
   const nearbyQuakes = useMemo(() => nearby.slice(0, 50).map((n) => n.quake), [nearby]);
-  const rank = useMemo(() => weekRank(earthquake, allEarthquakes, Date.now()), [earthquake, allEarthquakes]);
 
   const color = getMagnitudeColor(earthquake.magnitude);
   const place = plainPlace(
@@ -115,7 +115,6 @@ export function EarthquakeDetailModal({ earthquake, onClose, allEarthquakes = []
     || formatPlaceDistance(earthquake.place, unitSystem),
   );
   const depth = plainPlace(formatDepth(earthquake.depth, unitSystem));
-  const energy = energyInHomePower(earthquake.magnitude);
 
   return (
     <div
@@ -156,23 +155,12 @@ export function EarthquakeDetailModal({ earthquake, onClose, allEarthquakes = []
 
           <section className="px-5 py-5">
             <h3 className="text-lg font-semibold">Did you feel it?</h3>
-            {!!earthquake.felt && (
-              <p className="text-sm text-neutral-300">
-                {earthquake.felt.toLocaleString('en-US')} {earthquake.felt === 1 ? 'person' : 'people'} told USGS they did
-              </p>
-            )}
             <div className="mt-3">
-              <CommentThread earthquakeId={earthquake.id} heading="What people felt" firstPage={2} source="quake_popup" />
+              <CommentThread earthquakeId={earthquake.id} usgsFelt={(earthquake.felt ?? 0) - (earthquake.feltHere ?? 0)} timestamp={earthquake.timestamp} heading="What people felt" firstPage={2} source="quake_popup" />
             </div>
           </section>
 
-          <ul className="space-y-4 border-t border-white/10 px-5 py-5">
-            <Fact title={`${depth} underground`}>
-              {earthquake.depth < 10 ? 'Shallow, so shaking can feel stronger' : earthquake.depth < 30 ? 'A middling depth for California' : 'Deep, so shaking is usually weaker'}
-            </Fact>
-            {rank && <Fact title={rank}>In the Bay Area</Fact>}
-            {energy && <Fact title={energy}>Energy released underground</Fact>}
-          </ul>
+          <WeekChart earthquake={earthquake} all={allEarthquakes} />
 
           {nearby.length > 0 && (
             <Expander title="Nearby quakes" note={`${nearby.length} within ${formatRadius(NEARBY_KM, unitSystem)}`}>
@@ -195,6 +183,7 @@ export function EarthquakeDetailModal({ earthquake, onClose, allEarthquakes = []
           <Expander title="Technical details">
             <dl className="space-y-3 text-sm">
               {hasMagnitude(earthquake.magnitude) && <Detail label="Exact magnitude">{earthquake.magnitude.toFixed(2)}</Detail>}
+              <Detail label="Depth">{depth}</Detail>
               <Detail label="Location">
                 <a className="underline underline-offset-2 hover:text-white" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${earthquake.latitude},${earthquake.longitude}`}>
                   {formatCoordinates(earthquake.latitude, earthquake.longitude)}
@@ -247,15 +236,6 @@ function ShareBar({ earthquake }: { earthquake: Earthquake }) {
         ))}
       </div>
     </div>
-  );
-}
-
-function Fact({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <li>
-      <p className="font-semibold">{title}</p>
-      <p className="text-sm text-neutral-300">{children}</p>
-    </li>
   );
 }
 

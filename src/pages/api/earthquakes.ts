@@ -1,11 +1,14 @@
 import type { APIRoute } from 'astro';
+import { getFeltHere } from '@/lib/d1';
 import { getEarthquakeFeed, getLastKnownEarthquakeFeed, setEarthquakeFeed } from '@/lib/kv';
 
 type FeedKey = 'all_hour' | 'all_day' | 'all_week';
 
+type Feature = { id?: string; properties?: Record<string, unknown>; geometry: { coordinates: [number, number, number] } };
+
 type FeedResponse = {
   metadata?: { generated?: number };
-  features: Array<{ geometry: { coordinates: [number, number, number] } }>;
+  features: Feature[];
 };
 
 const CACHE_FRESH_MS = 2 * 60 * 1000;
@@ -22,7 +25,7 @@ const BAY_AREA_BOUNDS = {
   minLon: -123.0, maxLon: -121.4,
 };
 
-function filterBayArea(features: Array<{ geometry: { coordinates: [number, number, number] } }>) {
+function filterBayArea(features: Feature[]) {
   return features.filter((feature) => {
     const coordinates = feature?.geometry?.coordinates;
     if (!Array.isArray(coordinates) || coordinates.length < 2) return false;
@@ -46,9 +49,13 @@ function isFresh(generatedAt: number, now = Date.now()) {
   return isPlausible(generatedAt, now) && now - generatedAt <= CACHE_FRESH_MS;
 }
 
-function filteredResponse(data: FeedResponse, source: string, cacheControl: string) {
+async function filteredResponse(db: D1Database | undefined, data: FeedResponse, source: string, cacheControl: string) {
+  // Bay Tremor's own count travels beside USGS's `felt`, which stays untouched.
+  const feltHere = await getFeltHere(db, Date.now() - 8 * 86_400_000);
+  const features = filterBayArea(data.features).map((f) =>
+    f.id && feltHere[f.id] ? { ...f, properties: { ...f.properties, feltHere: feltHere[f.id] } } : f);
   return Response.json(
-    { ...data, features: filterBayArea(data.features) },
+    { ...data, features },
     { headers: { 'Cache-Control': cacheControl, 'X-BayTremor-Feed': source } },
   );
 }
@@ -80,7 +87,7 @@ export const GET: APIRoute = async ({ request, locals }) => {
   const cachedGeneratedAt = cached ? getGeneratedAt(cached) : null;
   if (cached && cachedGeneratedAt !== null && isFresh(cachedGeneratedAt)) {
     const remainingSeconds = Math.max(0, Math.floor((CACHE_FRESH_MS - (Date.now() - cachedGeneratedAt)) / 1000));
-    return filteredResponse(cached, 'fresh-cache', `public, max-age=${Math.min(60, remainingSeconds)}`);
+    return filteredResponse(env.DB, cached, 'fresh-cache', `public, max-age=${Math.min(60, remainingSeconds)}`);
   }
 
   try {
@@ -101,12 +108,12 @@ export const GET: APIRoute = async ({ request, locals }) => {
       }
       const remainingSeconds = Math.max(0, Math.floor((CACHE_FRESH_MS - (Date.now() - generatedAt)) / 1000));
       const cacheControl = isFresh(generatedAt) ? `public, max-age=${Math.min(60, remainingSeconds)}` : 'no-cache';
-      return filteredResponse(data, 'upstream', cacheControl);
+      return filteredResponse(env.DB, data, 'upstream', cacheControl);
     }
   } catch (err) {
     console.error('[api/earthquakes]', err);
   }
 
-  if (cached) return filteredResponse(cached, 'stale-cache', 'no-cache');
+  if (cached) return filteredResponse(env.DB, cached, 'stale-cache', 'no-cache');
   return Response.json({ error: 'Failed to fetch earthquake data' }, { status: 502 });
 };

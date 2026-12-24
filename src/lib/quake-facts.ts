@@ -1,14 +1,6 @@
 import type { Earthquake } from '@/lib/types';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** About 10,500 kWh a year for an average US home (EIA). */
-const HOME_KWH_PER_DAY = 29;
-
-function count(n: number, unit: string): string {
-  const rounded = Math.max(1, Math.round(n));
-  return `${rounded.toLocaleString('en-US')} ${unit}${rounded === 1 ? '' : 's'}`;
-}
-
 /** One line on what a quake this size usually does. */
 export function magnitudeMeaning(magnitude: number | null | undefined): string {
   if (magnitude == null || isNaN(magnitude)) return 'Size still being measured.';
@@ -19,20 +11,6 @@ export function magnitudeMeaning(magnitude: number | null | undefined): string {
   if (magnitude >= 3) return 'Often felt, rarely causes damage.';
   if (magnitude >= 2) return 'Felt by few people, if any.';
   return 'Usually too small to feel.';
-}
-
-/** Energy released (Gutenberg-Richter), as time spent powering an average US home. */
-export function energyInHomePower(magnitude: number | null | undefined): string | null {
-  if (magnitude == null || isNaN(magnitude)) return null;
-  const days = Math.pow(10, 1.5 * magnitude + 4.8) / 3.6e6 / HOME_KWH_PER_DAY;
-  const hours = days * 24;
-  if (hours < 1) return `About ${count(hours * 60, 'minute')} of power for one home`;
-  if (days < 1) return `About ${count(hours, 'hour')} of power for one home`;
-  if (days < 45) return `About ${count(days, 'day')} of power for one home`;
-  if (days < 365) return `About ${count(days / 30.4, 'month')} of power for one home`;
-  const homes = days / 365;
-  const rough = homes < 20 ? homes : Number(homes.toPrecision(2));
-  return `Enough to power ${count(rough, 'home')} for a year`;
 }
 
 function ordinal(n: number): string {

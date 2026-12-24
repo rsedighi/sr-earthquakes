@@ -5,6 +5,7 @@ import { MonitorAreaIsland } from '@/components/monitor-area-island';
 import { ShareEarthquake } from '@/components/share-earthquake';
 import { QuakeCommentsIsland, QuakeMapIsland } from '@/components/quake-page-islands';
 import { fetchEarthquakeDetail } from '@/lib/usgs-detail';
+import { getFeltHere } from '@/lib/d1';
 import { earthquakeShareCopy } from '@/lib/share-copy';
 import { getMagnitudeColor, getMagnitudeLabel } from '@/lib/analysis';
 import { getRegionById, getLocationContext, BAY_AREA_LANDMARKS } from '@/lib/regions';
@@ -15,12 +16,16 @@ import { generateEarthquakeEventSchema, generateEarthquakeArticleSchema, generat
 const baseUrl = import.meta.env.PUBLIC_BASE_URL ?? 'https://baytremor.com';
 const { id } = Astro.params;
 
-const earthquake = await fetchEarthquakeDetail(id!);
+const [earthquake, feltHere] = await Promise.all([
+  fetchEarthquakeDetail(id!),
+  getFeltHere(Astro.locals.runtime.env.DB),
+]);
 
 if (!earthquake) {
   return Astro.redirect('/today', 307);
 }
 
+const feltTotal = (earthquake.felt ?? 0) + (feltHere[earthquake.id] ?? 0);
 const region = getRegionById(earthquake.region);
 const locationContext = getLocationContext(earthquake.latitude, earthquake.longitude);
 const magnitudeColor = getMagnitudeColor(earthquake.magnitude);
@@ -28,7 +33,7 @@ const magnitudeLabel = getMagnitudeLabel(earthquake.magnitude);
 
 const formattedDate = earthquake.time.toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric', month: 'long', day: 'numeric' });
 const title = `M${earthquake.magnitude.toFixed(1)} Earthquake ${earthquake.place} - ${formattedDate}`;
-const description = `A ${magnitudeLabel.toLowerCase()} magnitude ${earthquake.magnitude.toFixed(1)} earthquake occurred ${earthquake.place} on ${formattedDate} at a depth of ${earthquake.depth.toFixed(1)}km.${earthquake.felt ? ` Felt by ${earthquake.felt} people.` : ''} View detailed seismic data.`;
+const description = `A ${magnitudeLabel.toLowerCase()} magnitude ${earthquake.magnitude.toFixed(1)} earthquake occurred ${earthquake.place} on ${formattedDate} at a depth of ${earthquake.depth.toFixed(1)}km.${feltTotal > 0 ? ` Felt by ${feltTotal} ${feltTotal === 1 ? 'person' : 'people'}.` : ''} View detailed seismic data.`;
 
 const eventSchema = generateEarthquakeEventSchema({
   id: earthquake.id,
@@ -48,7 +53,7 @@ const articleSchema = generateEarthquakeArticleSchema({
   timestamp: earthquake.timestamp,
   depth: earthquake.depth,
   region: earthquake.region,
-  felt: earthquake.felt,
+  felt: feltTotal,
   latitude: earthquake.latitude,
   longitude: earthquake.longitude,
 });
@@ -138,9 +143,9 @@ const usgsUrl = earthquake.url || `https://earthquake.usgs.gov/earthquakes/event
           <div class="text-xs text-neutral-500">{depthCategory}</div>
         </div>
         <div class="bg-neutral-900 rounded-xl p-5 border border-white/10">
-          <div class="text-xs text-neutral-500 uppercase tracking-wider mb-1">Felt Reports</div>
-          <div class="text-2xl font-bold">{earthquake.felt ?? 0}</div>
-          <div class="text-xs text-neutral-500">people</div>
+          <div class="text-xs text-neutral-500 uppercase tracking-wider mb-1">Felt by</div>
+          <div class="text-2xl font-bold">{feltTotal.toLocaleString('en-US')}</div>
+          <div class="text-xs text-neutral-500">{feltTotal === 1 ? 'person' : 'people'}</div>
         </div>
         <div class="bg-neutral-900 rounded-xl p-5 border border-white/10">
           <div class="text-xs text-neutral-500 uppercase tracking-wider mb-1">Significance</div>
@@ -176,7 +181,7 @@ const usgsUrl = earthquake.url || `https://earthquake.usgs.gov/earthquakes/event
         <p class="text-sm text-neutral-400 mb-4">
           Share your experience with the community. Your report helps others understand how it was felt in different areas.
         </p>
-        <QuakeCommentsIsland client:visible earthquakeId={earthquake.id} />
+        <QuakeCommentsIsland client:visible earthquakeId={earthquake.id} usgsFelt={earthquake.felt ?? 0} timestamp={earthquake.timestamp} />
       </section>
 
       <!-- Location Info -->

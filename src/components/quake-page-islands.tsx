@@ -29,6 +29,6 @@ export function QuakeMapIsland({ earthquake }: { earthquake: Earthquake }) {
 }
 
 // "Did you feel it?" reports for the server-rendered /earthquake/[id] page.
-export function QuakeCommentsIsland({ earthquakeId }: { earthquakeId: string }) {
-  return <CommentThread earthquakeId={earthquakeId} />;
+export function QuakeCommentsIsland({ earthquakeId, usgsFelt, timestamp }: { earthquakeId: string; usgsFelt: number; timestamp: number }) {
+  return <CommentThread earthquakeId={earthquakeId} usgsFelt={usgsFelt} timestamp={timestamp} />;
 }
