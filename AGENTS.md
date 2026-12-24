@@ -26,3 +26,6 @@ Astro 5 + React islands on Cloudflare Workers (`@astrojs/cloudflare`, `wrangler.
   To refresh: `pmtiles extract https://build.protomaps.com/<YYYYMMDD>.pmtiles out.pmtiles
   --bbox=-123.2,36.7,-120.9,38.6 --maxzoom=15`, upload under a new key with
   `wrangler r2 object put earthquake-media/basemap/<key> --file out.pmtiles --remote`, bump `BASEMAP_KEY`.
+- Show where a quake was with `quakePlace`/`quakeLine` (`src/lib/quake-place.ts`), not `place` directly.
+  `src/lib/landmarks.ts` is server only (its list must not reach browser bundles). After refreshing the
+  basemap, rebuild the list: `node scripts/build-landmarks.mjs <file.pmtiles>`.

@@ -37,13 +37,14 @@ interface ReportListProps {
   reports: FeltReport[];
   now: number;
   onPosted: (reply: FeltReport) => void;
+  firstPage?: number;
 }
 
 const FIRST_PAGE = 5; // keeps the map within reach on a phone
 const PAGE = 15;
 
-export function ReportList({ reports, now, onPosted }: ReportListProps) {
-  const [visible, setVisible] = useState(FIRST_PAGE);
+export function ReportList({ reports, now, onPosted, firstPage = FIRST_PAGE }: ReportListProps) {
+  const [visible, setVisible] = useState(firstPage);
   const { told, silent, replies } = useMemo(() => {
     const replies = new Map<string, FeltReport[]>();
     for (const r of reports) {
@@ -61,7 +62,7 @@ export function ReportList({ reports, now, onPosted }: ReportListProps) {
 
   return (
     <div>
-      <ul className="divide-y divide-white/10">
+      <ul className="space-y-3">
         {told.slice(0, visible).map((report) => (
           <ReportItem key={report.id} report={report} replies={replies.get(report.id) ?? []} now={now} onPosted={onPosted} />
         ))}
@@ -72,7 +73,7 @@ export function ReportList({ reports, now, onPosted }: ReportListProps) {
         </button>
       )}
       {silent.length > 0 && (
-        <p className="border-t border-white/10 pt-4 text-sm text-neutral-400">
+        <p className="pt-4 text-sm text-neutral-400">
           {told.length > 0 ? 'Plus ' : ''}{silent.length} {silent.length === 1 ? 'report' : 'reports'} without a comment.
         </p>
       )}
@@ -94,7 +95,7 @@ function Byline({ report, now }: { report: FeltReport; now: number }) {
 function ReportItem({ report, replies, now, onPosted }: { report: FeltReport; replies: FeltReport[]; now: number; onPosted: (r: FeltReport) => void }) {
   const [replying, setReplying] = useState(false);
   return (
-    <li className="py-4">
+    <li className="rounded-xl border border-white/10 bg-white/[0.06] px-4 pb-2 pt-3.5">
       <Byline report={report} now={now} />
       {!isDefaultReportText(report.content) && (
         <p className="mt-1.5 max-w-[65ch] whitespace-pre-wrap break-words text-[15px] leading-relaxed text-neutral-200">{report.content}</p>

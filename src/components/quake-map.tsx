@@ -1,5 +1,6 @@
 'use client';
 
+import { quakeLine } from '@/lib/quake-place';
 import { useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import type { FeatureCollection } from 'geojson';
 import type { ExpressionSpecification, GeoJSONSource, MapLayerMouseEvent } from 'maplibre-gl';
@@ -277,7 +278,7 @@ export function QuakeMap({
                   <div className="text-xs text-neutral-400">{formatDistanceToNow(d, { addSuffix: true })}</div>
                 </div>
               </div>
-              <div className="text-sm text-neutral-200 mb-2">{getLocationContext(eq.latitude, eq.longitude, unitSystem).formattedLocation || eq.place}</div>
+              <div className="text-sm text-neutral-200 mb-2">{quakeLine(eq, unitSystem)}</div>
               <div className="text-xs text-neutral-400 space-y-1">
                 <div>Depth: {formatDepth(eq.depth, unitSystem)}</div>
                 <div>Time: {format(d, 'PPpp')}</div>

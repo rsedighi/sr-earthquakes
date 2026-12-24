@@ -8,6 +8,7 @@
  *   4. If new Bay Area quakes were found, POST to EarthquakeRoom DO → fans out to WebSocket clients.
  *   5. Enqueue Bay Area M2.5+ quakes to NOTIFICATION_QUEUE for iPhone and browser alerts.
  */
+import { findLandmark } from './landmarks';
 import { getEarthquakeFeed, setEarthquakeFeed } from './kv';
 import type { USGSResponse, USGSFeature } from './types';
 import { featuresToInsertable, isInBayArea, upsertEarthquakes } from './earthquakes-db';
@@ -17,8 +18,8 @@ import { MIN_ENQUEUE_MAGNITUDE, purgeOldDeliveries } from './push';
 import { isPreviewMode } from './preview';
 
 // Safety-net backfill: once per hour the cron walks the last 7 days of USGS
-// Bay Area data and re-upserts into D1. Idempotent (INSERT OR IGNORE), so this
-// only inserts rows we somehow missed (e.g. a cron skip, USGS feed lag).
+// Bay Area data and re-upserts into D1. Idempotent: it only adds rows we somehow
+// missed (e.g. a cron skip, USGS feed lag) and refreshes USGS felt counts.
 // Tracked in KV so we run exactly once per UTC hour even with overlapping cron
 // invocations.
 const SAFETY_NET_KV_KEY  = 'earthquakes:safety-net:last-hour';
@@ -93,15 +94,15 @@ export async function handleScheduled(env: CronEnv): Promise<void> {
     }
   }
 
-  // Persist Bay Area quakes to D1. Idempotent via ON CONFLICT(id) DO NOTHING,
-  // so re-running with the same all_day snapshot is cheap and safe.
+  // Persist Bay Area quakes to D1. Known quakes only get a changed USGS felt
+  // count written, so re-running with the same all_day snapshot is cheap and safe.
   if (env.DB && allDayFeatures.length > 0) {
     try {
       const rows = featuresToInsertable(allDayFeatures);
       if (rows.length > 0) {
         const { inserted, attempted } = await upsertEarthquakes(env.DB, rows);
         if (inserted > 0) {
-          console.log(`[cron] persisted ${inserted}/${attempted} Bay Area quakes to D1`);
+          console.log(`[cron] added or refreshed ${inserted}/${attempted} Bay Area quakes in D1`);
         }
       }
     } catch (err) {
@@ -123,7 +124,7 @@ export async function handleScheduled(env: CronEnv): Promise<void> {
         const result = await backfillRange(env.DB, now - SAFETY_NET_WINDOW, now, { minMagnitude: 0 });
         await purgeOldDeliveries(env.DB).catch((err) => console.error('[cron] push delivery purge failed:', err));
         if (result.totalInserted > 0) {
-          console.log(`[cron] safety-net backfilled ${result.totalInserted} missed quakes (last 7d)`);
+          console.log(`[cron] safety net added or refreshed ${result.totalInserted} quakes (last 7d)`);
         }
       }
     } catch (err) {
@@ -160,7 +161,13 @@ export async function handleScheduled(env: CronEnv): Promise<void> {
         new Request('https://do-internal/broadcast', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'new_earthquake', earthquakes: bayAreaQuakes }),
+          body: JSON.stringify({
+            type: 'new_earthquake',
+            earthquakes: bayAreaQuakes.map((f) => ({
+              ...f,
+              properties: { ...f.properties, landmark: findLandmark(f.geometry.coordinates[1], f.geometry.coordinates[0]) },
+            })),
+          }),
         }),
       );
     } catch (err) {

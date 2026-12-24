@@ -1,11 +1,18 @@
 ---
+import { quakeLine } from '@/lib/quake-place';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { DashboardWithProviders } from '@/components/dashboard-with-providers';
 import { findActiveEarthquake, getMagnitudeColor, getMagnitudeLabel } from '@/lib/analysis';
 import { loadHomepageSnapshot } from '@/lib/server-data';
+import { getFeltHere } from '@/lib/d1';
+import { combineFelt } from '@/lib/felt';
 
 const { env } = Astro.locals.runtime;
-const snapshot = await loadHomepageSnapshot(env.EARTHQUAKE_KV);
+const [feed, feltHere] = await Promise.all([
+  loadHomepageSnapshot(env.EARTHQUAKE_KV),
+  getFeltHere(env.DB, Date.now() - 8 * 86_400_000),
+]);
+const snapshot = { ...feed, earthquakes: feed.earthquakes.map((q) => combineFelt({ ...q, feltHere: feltHere[q.id] })) };
 const latestEarthquake = snapshot.earthquakes[0] ?? null;
 const latestSignificant = snapshot.earthquakes.find(earthquake => earthquake.magnitude >= 2.5) ?? null;
 const primaryEarthquake = latestEarthquake;
@@ -102,10 +109,10 @@ const formatEarthquakeTime = (timestamp: number) => new Date(timestamp).toLocale
                 <span class="text-2xl font-light">{primaryEarthquake.magnitude.toFixed(1)}</span>
               </div>
               <div class="min-w-0 flex-1">
-                <h2 class="text-lg sm:text-xl font-semibold">{primaryEarthquake.place}</h2>
+                <h2 class="text-lg sm:text-xl font-semibold">{quakeLine(primaryEarthquake)}</h2>
                 <p class="text-sm text-neutral-400 mt-1">
                   {getMagnitudeLabel(primaryEarthquake.magnitude)} earthquake · {primaryEarthquake.depth.toFixed(1)} km deep
-                  {primaryEarthquake.felt ? ` · ${primaryEarthquake.felt} felt reports` : ''}
+                  {primaryEarthquake.felt ? ` · felt by ${primaryEarthquake.felt}` : ''}
                 </p>
               </div>
             </div>
@@ -131,7 +138,7 @@ const formatEarthquakeTime = (timestamp: number) => new Date(timestamp).toLocale
         {activeEarthquake && (
           <section class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 sm:p-5" aria-labelledby="server-safety-title">
             <p class="text-xs font-semibold uppercase tracking-wider text-amber-300">If you are feeling shaking now</p>
-            <p class="text-sm text-neutral-300 mt-1">Recent M{activeEarthquake.magnitude.toFixed(1)} event · {activeEarthquake.place}</p>
+            <p class="text-sm text-neutral-300 mt-1">Recent M{activeEarthquake.magnitude.toFixed(1)} event · {quakeLine(activeEarthquake)}</p>
             <h2 id="server-safety-title" class="text-lg sm:text-xl font-semibold mt-2">Drop, Cover, and Hold On</h2>
             <p class="text-sm text-neutral-300 mt-2 leading-relaxed">
               Drop to your hands and knees, take cover under sturdy furniture, and hold on until shaking stops. If indoors, stay inside and away from windows.
@@ -150,7 +157,7 @@ const formatEarthquakeTime = (timestamp: number) => new Date(timestamp).toLocale
           <section class="card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <p class="text-[10px] uppercase tracking-wider text-neutral-500 font-medium">Latest significant earthquake</p>
-              <p class="text-sm font-medium mt-1">M{latestSignificant.magnitude.toFixed(1)} · {latestSignificant.place}</p>
+              <p class="text-sm font-medium mt-1">M{latestSignificant.magnitude.toFixed(1)} · {quakeLine(latestSignificant)}</p>
             </div>
             <p class="text-xs text-neutral-400">{formatEarthquakeTime(latestSignificant.timestamp)}</p>
           </section>

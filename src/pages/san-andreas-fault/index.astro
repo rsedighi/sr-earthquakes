@@ -1,4 +1,5 @@
 ---
+import { quakeLine } from '@/lib/quake-place';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { loadAllEarthquakes } from '@/lib/server-data';
 import { getMagnitudeColor, getMagnitudeLabel } from '@/lib/analysis';
@@ -184,7 +185,7 @@ const faqs = [
                     <a href={`/earthquake/${eq.id}`} class="flex items-center gap-4 p-4 hover:bg-white/5 transition-colors">
                       <div class="w-12 h-12 rounded-lg flex items-center justify-center font-bold flex-shrink-0" style={`background-color: ${color}20; color: ${color}`}>{eq.magnitude.toFixed(1)}</div>
                       <div class="flex-1 min-w-0">
-                        <div class="font-medium truncate">{eq.place}</div>
+                        <div class="font-medium truncate">{quakeLine(eq)}</div>
                         <div class="text-sm text-neutral-500">{new Date(eq.timestamp).toLocaleString()} · {eq.depth.toFixed(1)}km deep</div>
                       </div>
                       <span class="text-xs px-2 py-1 rounded bg-white/5 text-neutral-400">{getMagnitudeLabel(eq.magnitude)}</span>

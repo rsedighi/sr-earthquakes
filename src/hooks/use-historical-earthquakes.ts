@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import type { Earthquake } from '@/lib/types';
+import { combineFelt } from '@/lib/felt';
 import { getRegionForCoordinates } from '@/lib/regions';
 
 interface UseHistoricalEarthquakesOptions {
@@ -75,6 +76,8 @@ export function useHistoricalEarthquakes({
           longitude: number;
           depth: number;
           felt: number | null;
+          feltHere?: number;
+          landmark?: string | null;
           significance: number;
           url: string;
         }>;
@@ -100,9 +103,11 @@ export function useHistoricalEarthquakes({
           longitude: number;
           depth: number;
           felt: number | null;
+          feltHere?: number;
+          landmark?: string | null;
           significance: number;
           url: string;
-        }) => ({
+        }) => combineFelt({
           ...eq,
           time: new Date(eq.time),
           region: getRegionForCoordinates(eq.latitude, eq.longitude),

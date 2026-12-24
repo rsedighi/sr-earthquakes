@@ -9,6 +9,7 @@
  *
  * Upload with: npm run upload:historical
  */
+import { findLandmark } from './landmarks';
 import type { Earthquake, USGSFeature } from './types';
 import { getRegionForCoordinates, REGIONS } from './regions';
 import { detectSwarms } from './analysis';
@@ -49,6 +50,7 @@ function parseFeature(f: USGSFeature): Earthquake | null {
     significance: f.properties.sig,
     url: f.properties.url,
     region: getRegionForCoordinates(lat, lon),
+    landmark: findLandmark(lat, lon),
   };
 }
 

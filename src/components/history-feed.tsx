@@ -1,5 +1,7 @@
 'use client';
 
+import { quakeLine } from '@/lib/quake-place';
+import { combineFelt } from '@/lib/felt';
 import { useState, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { formatDistanceToNow } from 'date-fns';
@@ -60,7 +62,7 @@ function HistoryFeedInner({ initialData, totalCount }: HistoryFeedProps) {
       if (!res.ok) throw new Error('Failed to fetch');
       const data = await res.json() as { earthquakes: Array<SerializedEarthquake & { time: string }> };
       const quakes: Earthquake[] = data.earthquakes.map(
-        (eq) => ({
+        (eq) => combineFelt({
           ...eq,
           time: new Date(eq.time),
         })
@@ -111,8 +113,8 @@ function HistoryFeedInner({ initialData, totalCount }: HistoryFeedProps) {
               </div>
 
               <div className="flex-1 min-w-0">
-                <div className="text-sm sm:text-base text-neutral-200 truncate group-hover:text-white transition-colors">
-                  {formatPlaceDistance(eq.place, unitSystem)}
+                <div className="text-sm sm:text-base text-neutral-200 group-hover:text-white transition-colors">
+                  {quakeLine(eq, unitSystem)}
                 </div>
                 <div className="flex items-center gap-3 mt-1 text-xs text-neutral-500">
                   <time

@@ -1,5 +1,6 @@
 'use client';
 
+import { quakeLine, quakePlace } from '@/lib/quake-place';
 import { Users, Clock, MapPin, ChevronRight } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 
@@ -26,7 +27,6 @@ export function CompactEarthquakeRow({
   userLocation?: { lat: number; lon: number } | null;
 }) {
   const { unitSystem } = useUnits();
-  const locationContext = getLocationContext(earthquake.latitude, earthquake.longitude, unitSystem);
   
   const distanceKm = userLocation 
     ? getDistanceKmLocal(userLocation.lat, userLocation.lon, earthquake.latitude, earthquake.longitude)
@@ -59,7 +59,7 @@ export function CompactEarthquakeRow({
     }
   })();
 
-  const locationLabel = locationContext.formattedLocation || earthquake.place?.split(',')[0] || 'Bay Area';
+  const locationLabel = quakeLine(earthquake, unitSystem);
 
   return (
     <a
@@ -79,7 +79,7 @@ export function CompactEarthquakeRow({
       </div>
 
       <div className="flex-1 min-w-0">
-        <div className="text-sm text-white truncate flex items-center gap-2">
+        <div className="text-sm text-white flex items-center gap-2">
           <span>{locationLabel}</span>
           {isVeryRecent && (
             <span className="px-1.5 py-0.5 text-[10px] font-medium rounded bg-green-500/20 text-green-400 border border-green-500/30 animate-pulse uppercase tracking-wide">
@@ -100,7 +100,7 @@ export function CompactEarthquakeRow({
           {earthquake.felt && earthquake.felt > 0 && (
             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/25">
               <Users className="w-3 h-3" />
-              <span className="font-medium">{earthquake.felt}</span>
+              <span className="whitespace-nowrap font-medium">{earthquake.felt.toLocaleString('en-US')} felt it</span>
             </span>
           )}
         </div>
@@ -131,7 +131,7 @@ export function EarthquakeRow({
 }) {
   const { unitSystem } = useUnits();
   const region = getRegionById(earthquake.region);
-  const locationContext = getLocationContext(earthquake.latitude, earthquake.longitude, unitSystem);
+  const where = quakePlace(earthquake, unitSystem);
   
   const formattedMag = typeof earthquake.magnitude === 'number' && !isNaN(earthquake.magnitude) && earthquake.magnitude > 0
     ? earthquake.magnitude.toFixed(1)
@@ -170,11 +170,11 @@ export function EarthquakeRow({
 
       <div className="flex-1 min-w-0">
         <div className="text-sm font-medium">
-          {locationContext.formattedLocation || earthquake.place}
+          {where.name}
         </div>
-        {locationContext.formattedLocation && (
+        {where.area && (
           <div className="text-xs text-neutral-500 truncate mt-0.5">
-            {earthquake.place}
+            {where.area}
           </div>
         )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-neutral-500">

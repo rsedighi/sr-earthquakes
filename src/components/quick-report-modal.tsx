@@ -1,5 +1,6 @@
 'use client';
 
+import { quakeLine } from '@/lib/quake-place';
 import { useState, useEffect, useCallback } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import Link from 'next/link';
@@ -119,7 +120,7 @@ export function QuickReportModal({
                   </h2>
                   <p className="text-xs text-neutral-500">
                     {step === 'select' && 'Select the earthquake you felt'}
-                    {step === 'report' && selectedQuake && `M${(selectedQuake.magnitude ?? 0).toFixed(1)}, ${selectedQuake.place}`}
+                    {step === 'report' && selectedQuake && `M${(selectedQuake.magnitude ?? 0).toFixed(1)}, ${quakeLine(selectedQuake, unitSystem)}`}
                     {step === 'success' && 'Thanks for contributing!'}
                   </p>
                 </div>
@@ -170,7 +171,7 @@ export function QuickReportModal({
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="font-medium text-white truncate">
-                              {getLocationContext(eq.latitude, eq.longitude, unitSystem).formattedLocation || eq.place}
+                              {quakeLine(eq, unitSystem)}
                             </div>
                             <div className="flex items-center gap-3 text-xs text-neutral-500 mt-1">
                               <span suppressHydrationWarning>{(() => {

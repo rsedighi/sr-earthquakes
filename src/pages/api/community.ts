@@ -6,7 +6,7 @@ import { getCommunityOverview } from '@/lib/community';
 export const GET: APIRoute = async ({ request, locals }) => {
   const quake = new URL(request.url).searchParams.get('quake');
   try {
-    return Response.json(await getCommunityOverview(locals.runtime.env.DB, quake), {
+    return Response.json(await getCommunityOverview(locals.runtime.env.DB, locals.runtime.env.EARTHQUAKE_KV, quake), {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch (err) {

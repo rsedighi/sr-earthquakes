@@ -1,5 +1,6 @@
 'use client';
 
+import { quakeLineInText } from '@/lib/quake-place';
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import type { Earthquake } from '@/lib/types';
 import { earthquakePagePath } from '@/lib/share-copy';
@@ -77,7 +78,7 @@ export function useEarthquakePopup() {
   useEffect(() => {
     if (!earthquake) return;
     const previousTitle = document.title;
-    document.title = `M${earthquake.magnitude?.toFixed(1) ?? '—'} Earthquake ${earthquake.place}`;
+    document.title = `M${earthquake.magnitude?.toFixed(1) ?? '—'} Earthquake ${quakeLineInText(earthquake)}`;
     return () => { document.title = previousTitle; };
   }, [earthquake]);
 

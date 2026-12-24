@@ -932,6 +932,8 @@ Phase 4 exit checklist:
   Workers forbid). Verify: Facebook Sharing Debugger / X card on a live event.
 - [~] Add copy-link and native-share actions (`ShareEarthquake` island on
   `/earthquake/:id`; native share attaches the square card where supported).
+  The quake pop-up now uses the same logic (`use-share-quake.ts`) with an always-visible share
+  button; before, its shares carried no card and were not tracked (`source: popup`).
 - [ ] Add embeddable or social-ready local summaries where appropriate.
 - [~] Track share completion and referred activation (`share_started`/`share_completed` with `method`; referred activation not yet).
 - [ ] Prepare a significant-event operating checklist.
@@ -1120,6 +1122,20 @@ Also fixed while getting `astro check` to zero errors (verify after deploy):
   (X, outside click, Esc, Back) returns to the page underneath. Map pins still use
   the in-map popup.
 - `/earthquake/[id]` showed fixed units regardless of the miles/km preference.
+- Quake pop-up rebuilt: full screen on phones, "Did you feel it?" and comments ahead of the stats,
+  and stats in plain English (`src/lib/quake-facts.ts`) in place of TNT, USGS significance and raw
+  coordinates. Nearby quakes never showed on the Live tab because the pop-up got the History-only list.
+- Two competing felt counts (USGS on lists, Bay Tremor in the pop-up) are now one: `combineFelt` adds
+  them where data enters the UI, and APIs send `feltHere` beside the raw USGS `felt`. D1 never
+  refreshed USGS counts after a quake was first saved; the cron now does.
+- Quakes are named by landmark ("Near Crow Canyon Country Club, San Ramon area") through `quakePlace`
+  instead of "1 mi ENE of". `findLandmark` runs on the server; USGS locations are only good to a few
+  blocks, so the wording never gets more exact than "near". Share cards show the streets around the quake.
+- `/earthquake/[id]` redrawn: map first, a spoken headline, reports, and depth drawn to scale
+  (`depth-drawing.astro`) in place of the stat boxes and stacked cards.
+- The pop-up's stats list gave way to a chart of the week's quakes with this one highlighted.
+- iPhones zoomed the page into any field under 16px (city search focuses itself) and stayed zoomed;
+  fields are now 16px on touch devices.
 
 ---
 

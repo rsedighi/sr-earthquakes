@@ -279,6 +279,23 @@ export async function getCommentCountsBatch(db: D1Database, earthquakeIds: strin
   return Object.fromEntries(results.map(r => [r.earthquake_id, r.cnt]));
 }
 
+/** "I felt it" reports per quake. Never throws: a count is not worth losing the quake list over. */
+export async function getFeltHere(db: D1Database | undefined, sinceMs = 0): Promise<Record<string, number>> {
+  if (!db) return {};
+  try {
+    const { results } = await db
+      .prepare(`SELECT earthquake_id, COUNT(*) AS cnt FROM comments
+                WHERE created_at >= ? AND parent_id IS NULL AND hidden = 0 AND felt_it = 1 AND (intensity IS NULL OR intensity > 1)
+                GROUP BY earthquake_id`)
+      .bind(sinceMs)
+      .all<{ earthquake_id: string; cnt: number }>();
+    return Object.fromEntries(results.map((r) => [r.earthquake_id, r.cnt]));
+  } catch (err) {
+    console.error('[d1] felt counts failed:', err);
+    return {};
+  }
+}
+
 export async function getRecentComments(db: D1Database, limit = 50): Promise<Comment[]> {
   const { results } = await db
     .prepare('SELECT * FROM comments WHERE hidden = 0 ORDER BY created_at DESC LIMIT ?')

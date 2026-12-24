@@ -5,6 +5,8 @@
  * de-duplicated per (subscription, earthquake) in push_deliveries, so queue
  * retries never notify a user twice for the same event.
  */
+import { quakeLine } from './quake-place';
+import { findLandmark } from './landmarks';
 import { buildPushPayload } from '@block65/webcrypto-web-push';
 import { distanceMiles, type NotificationPayload } from './apns';
 
@@ -139,7 +141,7 @@ function formatPacificTime(timestamp: number): string {
 export function quakeAlertText(quake: NotificationPayload, distance: number, city: string): { title: string; body: string } {
   return {
     title: `M${quake.magnitude.toFixed(1)} earthquake · ${Math.max(1, Math.round(distance))} mi from ${city}`,
-    body: `${quake.place} · ${formatPacificTime(quake.time)}`,
+    body: `${quakeLine({ place: quake.place, landmark: findLandmark(quake.latitude, quake.longitude) })} · ${formatPacificTime(quake.time)}`,
   };
 }
 

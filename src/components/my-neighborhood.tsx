@@ -1,5 +1,6 @@
 'use client';
 
+import { quakeLine } from '@/lib/quake-place';
 import { useState, useMemo, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import type { Earthquake } from '@/lib/types';
@@ -256,7 +257,6 @@ export function MyNeighborhood({ historicalEarthquakes, isLoadingHistorical = fa
         <EarthquakeDetailModal
           earthquake={selectedEarthquake}
           onClose={closeEarthquake}
-          breadcrumb="My Neighborhood"
           allEarthquakes={historicalEarthquakes}
         />
       )}
@@ -304,7 +304,7 @@ function EarthquakeListItem({
         {(earthquake.magnitude ?? 0).toFixed(1)}
       </div>
       <div className="flex-1 min-w-0">
-        <div className="text-sm truncate">{earthquake.place}</div>
+        <div className="text-sm truncate">{quakeLine(earthquake)}</div>
         <div className="flex items-center gap-2 text-xs text-neutral-500 mt-0.5">
           <span>{format(earthquake.time, 'MMM d, yyyy')}</span>
           <span>•</span>

@@ -76,3 +76,13 @@ export async function handleBasemapTile(
   ctx.waitUntil(cache.put(cacheKey, response.clone()));
   return response;
 }
+
+/** One raw vector tile, or null when it is missing or storage fails. */
+export async function readBasemapTile(bucket: R2Bucket, z: number, x: number, y: number): Promise<ArrayBuffer | null> {
+  try {
+    return (await getArchive(bucket).getZxy(z, x, y))?.data ?? null;
+  } catch (err) {
+    console.error('[basemap] tile read failed', { z, x, y, error: err instanceof Error ? err.message : String(err) });
+    return null;
+  }
+}

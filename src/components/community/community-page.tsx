@@ -6,11 +6,13 @@ import { useMyCity } from '@/hooks/use-my-city';
 import { useQuakeReports } from '@/hooks/use-quake-reports';
 import { getMagnitudeColor } from '@/lib/analysis';
 import type { CommunityFeedItem, CommunityOverview, CommunityQuake } from '@/lib/community';
-import { FELT_INTENSITIES, NOT_FELT, findCity, isDefaultReportText, summarizeReports, type ReportSummary } from '@/lib/felt';
+import { findCity, isDefaultReportText, summarizeReports } from '@/lib/felt';
 import { kmBetween } from '@/lib/regions';
 import { trackAction } from '@/lib/telemetry';
 import { UnitProvider, useUnits } from '@/lib/unit-context';
-import { formatDistance, formatPlaceDistance } from '@/lib/units';
+import { formatDistance } from '@/lib/units';
+import { quakeLine, quakePlace } from '@/lib/quake-place';
+import { FeltSummary } from './felt-summary';
 import { FeltPrompt } from './felt-prompt';
 import { ReportList, StrengthTag, clockTime, timeAgo } from './report-list';
 
@@ -105,7 +107,7 @@ function Community({ initial }: { initial: CommunityOverview }) {
 
       {newer && (
         <button onClick={() => select(newer.id)} className="mb-4 flex min-h-11 w-full items-center justify-between gap-3 rounded-lg bg-white/10 px-4 py-2 text-left text-sm text-white hover:bg-white/15">
-          <span>Another quake just struck: M{newer.magnitude.toFixed(1)}, <Place place={newer.place} /></span>
+          <span>Another quake just struck: M{newer.magnitude.toFixed(1)}, <Place quake={newer} /></span>
           <span className="shrink-0 font-medium text-amber-300">Show it</span>
         </button>
       )}
@@ -151,8 +153,8 @@ function QuakePicker({ quakes, selected, now, onSelect }: { quakes: CommunityQua
                 <span className="text-xl font-bold tabular-nums" style={{ color: getMagnitudeColor(q.magnitude) }}>{q.magnitude.toFixed(1)}</span>
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium text-white">{clockTime(q.timestamp, now)}</span>
-                  <span className="block truncate text-xs text-neutral-300">{q.place.replace(/^.* of /, '').replace(/, (CA|California)$/, '')}</span>
-                  <span className="block truncate text-xs text-neutral-400">{q.reports === 0 ? 'No reports yet' : q.reports === 1 ? '1 report' : `${q.reports} reports`}</span>
+                  <span className="block truncate text-xs text-neutral-300">{quakePlace(q).name}</span>
+                  <span className="block truncate text-xs text-neutral-400">{q.feltHere + q.usgsFelt === 0 ? 'No reports yet' : `${(q.feltHere + q.usgsFelt).toLocaleString('en-US')} felt it`}</span>
                 </span>
               </button>
             </li>
@@ -163,9 +165,9 @@ function QuakePicker({ quakes, selected, now, onSelect }: { quakes: CommunityQua
   );
 }
 
-function Place({ place }: { place: string }) {
+function Place({ quake }: { quake: Pick<CommunityQuake, 'place' | 'landmark'> }) {
   const { unitSystem } = useUnits();
-  return <>{formatPlaceDistance(place, unitSystem).replace(/, (CA|California)$/, '')}</>;
+  return <>{quakeLine(quake, unitSystem)}</>;
 }
 
 function QuakeView({ quake, data, now, onSelect }: { quake: CommunityQuake; data: CommunityOverview; now: number; onSelect: (id: string) => void }) {
@@ -175,7 +177,7 @@ function QuakeView({ quake, data, now, onSelect }: { quake: CommunityQuake; data
   const unplaced = summary.felt - summary.areas.reduce((n, a) => n + a.felt, 0);
 
   return (
-    <div className="grid gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-14">
+    <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-14">
       <div>
         <section aria-labelledby="quake-heading">
           <div className="flex items-start gap-4">
@@ -183,7 +185,7 @@ function QuakeView({ quake, data, now, onSelect }: { quake: CommunityQuake; data
               <span className="sr-only">Magnitude </span>{quake.magnitude.toFixed(1)}
             </p>
             <div className="pt-1">
-              <h2 id="quake-heading" className="text-lg font-semibold leading-snug text-white sm:text-xl"><Place place={quake.place} /></h2>
+              <h2 id="quake-heading" className="text-lg font-semibold leading-snug text-white sm:text-xl"><Place quake={quake} /></h2>
               <p className="mt-1 text-sm text-neutral-300">
                 {timeAgo(quake.timestamp, now)} ({clockTime(quake.timestamp, now)}), {formatDistance(quake.depth, unitSystem)} deep.{' '}
                 <a href={`/earthquake/${quake.id}`} className="underline underline-offset-2 hover:text-white">Quake details</a>
@@ -191,17 +193,9 @@ function QuakeView({ quake, data, now, onSelect }: { quake: CommunityQuake; data
             </div>
           </div>
 
-          <p className="mt-6 text-xl font-semibold text-white" aria-live="polite">
-            {summary.felt > 0 ? (
-              <>
-                {summary.felt} {summary.felt === 1 ? 'person' : 'people'} felt this
-                {summary.notFelt > 0 && <span className="font-normal text-neutral-300">, {summary.notFelt} didn&apos;t</span>}
-              </>
-            ) : summary.notFelt > 0 ? `${summary.notFelt} ${summary.notFelt === 1 ? 'person' : 'people'} didn't feel this. No one has said they did.`
-              : now - quake.timestamp < 3_600_000 ? 'Just happened. Be the first to say what it was like.'
-              : 'No one has said they felt this one. Did you?'}
-          </p>
-          <StrengthBar summary={summary} />
+          <div className="mt-6">
+            <FeltSummary summary={summary} usgsFelt={quake.usgsFelt} timestamp={quake.timestamp} now={now} />
+          </div>
 
           <div className="mt-6">
             <FeltPrompt earthquakeId={quake.id} aliases={quake.ids} source="community" onReported={add} />
@@ -235,26 +229,6 @@ function QuakeView({ quake, data, now, onSelect }: { quake: CommunityQuake; data
           <a href="/my-area" className="font-medium text-amber-300 hover:text-amber-200">Get alerts for your area</a>
         </p>
       </aside>
-    </div>
-  );
-}
-
-function StrengthBar({ summary }: { summary: ReportSummary }) {
-  const levels = FELT_INTENSITIES.filter((i) => i.level !== NOT_FELT && summary.intensities[i.level]);
-  if (levels.length === 0) return null;
-  return (
-    <div className="mt-3">
-      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
-        {levels.map((i) => <span key={i.level} style={{ flexGrow: summary.intensities[i.level], backgroundColor: i.color }} />)}
-      </div>
-      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-300">
-        {levels.map((i) => (
-          <li key={i.level} className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: i.color }} aria-hidden="true" />
-            {i.label} <span className="tabular-nums text-white">{summary.intensities[i.level]}</span>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
@@ -335,7 +309,7 @@ function Feed({ items, now, onSelect }: { items: CommunityFeedItem[]; now: numbe
           </div>
           {!isDefaultReportText(report.content) && <p className="mt-1.5 max-w-[65ch] whitespace-pre-wrap break-words text-[15px] leading-relaxed text-neutral-200">{report.content}</p>}
           <button onClick={() => onSelect(quake.id)} className="mt-1 py-1.5 text-left text-xs font-medium text-amber-300 hover:text-amber-200">
-            M{quake.magnitude.toFixed(1)}, <Place place={quake.place} />
+            M{quake.magnitude.toFixed(1)}, <Place quake={quake} />
           </button>
         </li>
       ))}
@@ -366,7 +340,7 @@ function QuakeList({ title, quakes, selected, now, onSelect }: { title: string; 
               >
                 <span className="w-9 shrink-0 text-lg font-bold tabular-nums" style={{ color: getMagnitudeColor(q.magnitude) }}>{q.magnitude.toFixed(1)}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm text-white"><Place place={q.place} /></span>
+                  <span className="block truncate text-sm text-white"><Place quake={q} /></span>
                   <span className="block text-xs text-neutral-400">{timeAgo(q.timestamp, now)}</span>
                 </span>
                 <span className="shrink-0 text-xs tabular-nums text-neutral-300">{q.reports} {q.reports === 1 ? 'report' : 'reports'}</span>
