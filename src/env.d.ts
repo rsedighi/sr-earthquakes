@@ -29,6 +29,9 @@ interface Env {
   OPS_ALERT_EMAIL?: string;
   // Browser push (src/lib/push.ts); VAPID_PUBLIC_KEY is a [vars] entry
   VAPID_PRIVATE_JWK?: string;
+  // Staging Worker (`[env.preview]`); omitted in production
+  PREVIEW_MODE?: string;
+  EMAIL?: SendEmail;
 }
 
 type Runtime = import('@astrojs/cloudflare').Runtime<Env>;

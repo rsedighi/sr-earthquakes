@@ -6,6 +6,7 @@
  */
 import type { APIRoute } from 'astro';
 import { getMedia, deleteMedia, isAuthorized } from '@/lib/r2';
+import { isPreviewMode } from '@/lib/preview';
 
 export const GET: APIRoute = async ({ params, locals }) => {
   const { env } = locals.runtime;
@@ -36,6 +37,10 @@ export const DELETE: APIRoute = async ({ params, request, locals }) => {
 
   if (!env.MEDIA_R2) {
     return Response.json({ error: 'Media storage not configured' }, { status: 503 });
+  }
+
+  if (isPreviewMode(env, new URL(request.url).hostname)) {
+    return Response.json({ error: 'Media deletes are disabled in preview' }, { status: 403 });
   }
 
   if (!isAuthorized(request, env.MEDIA_UPLOAD_TOKEN)) {

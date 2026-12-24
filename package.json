@@ -9,6 +9,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "deploy": "astro build && wrangler deploy",
+    "deploy:preview": "astro build && wrangler deploy --env preview",
+    "db:migrate:preview": "wrangler d1 migrations apply earthquake-tracker-preview --remote --env preview",
     "types": "wrangler types",
     "check": "astro check",
     "upload:historical": "./scripts/upload-historical.sh",
