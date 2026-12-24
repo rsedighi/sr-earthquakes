@@ -31,9 +31,10 @@ interface DeviceRow {
   radius_miles: number;
 }
 
+/** Moving between an Xcode build and TestFlight counts as new, since the token can stay the same. */
 export async function registerDevice(db: D1Database, input: DeviceInput): Promise<{ isNew: boolean }> {
   const now = Date.now();
-  const existing = await db.prepare('SELECT 1 FROM devices WHERE token = ?').bind(input.token).first();
+  const existing = await db.prepare('SELECT environment FROM devices WHERE token = ?').bind(input.token).first<{ environment: string }>();
   await db.prepare(
     `INSERT INTO devices (token, environment, city, lat, lon, radius_miles, min_magnitude, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -45,7 +46,7 @@ export async function registerDevice(db: D1Database, input: DeviceInput): Promis
     input.token, input.environment, input.city, input.lat, input.lon,
     input.radiusMiles, input.minMagnitude, now, now,
   ).run();
-  return { isNew: !existing };
+  return { isNew: existing?.environment !== input.environment };
 }
 
 export async function unregisterDevice(db: D1Database, token: string): Promise<void> {
