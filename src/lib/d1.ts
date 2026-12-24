@@ -63,16 +63,6 @@ export interface ForumPost {
   isOriginalPost: boolean;
 }
 
-export interface Device {
-  token: string;
-  city: string | null;
-  minMagnitude: number;
-  lat: number | null;
-  lon: number | null;
-  radiusMiles: number;
-  createdAt: number;
-}
-
 export interface UserAddress {
   id: string;
   visitorId: string;
@@ -461,55 +451,6 @@ export async function searchForumThreads(db: D1Database, query: string, options?
     ? await db.prepare("SELECT * FROM forum_threads WHERE category = ? AND (title LIKE ? OR content LIKE ?) ORDER BY last_post_at DESC LIMIT ?").bind(options.category, like, like, limit).all()
     : await db.prepare("SELECT * FROM forum_threads WHERE title LIKE ? OR content LIKE ? ORDER BY last_post_at DESC LIMIT ?").bind(like, like, limit).all();
   return results.map(rowToThread);
-}
-
-// ── Devices ───────────────────────────────────────────────────────────────────
-
-export async function registerDevice(db: D1Database, data: {
-  token: string;
-  city?: string;
-  minMagnitude?: number;
-  lat?: number;
-  lon?: number;
-  radiusMiles?: number;
-}): Promise<void> {
-  await db.prepare(
-    `INSERT INTO devices (token, city, min_magnitude, lat, lon, radius_miles, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(token) DO UPDATE SET
-       city = excluded.city,
-       min_magnitude = excluded.min_magnitude,
-       lat = excluded.lat,
-       lon = excluded.lon,
-       radius_miles = excluded.radius_miles`
-  ).bind(
-    data.token, data.city ?? null, data.minMagnitude ?? 2.5,
-    data.lat ?? null, data.lon ?? null,
-    data.radiusMiles ?? 25, Date.now(),
-  ).run();
-}
-
-export async function unregisterDevice(db: D1Database, token: string): Promise<void> {
-  await db.prepare('DELETE FROM devices WHERE token = ?').bind(token).run();
-}
-
-export async function getDevicesForNotification(db: D1Database, magnitude: number): Promise<Device[]> {
-  const { results } = await db
-    .prepare('SELECT * FROM devices WHERE min_magnitude <= ?')
-    .bind(magnitude)
-    .all();
-  return results.map((r: unknown) => {
-    const row = r as { token: string; city: string | null; min_magnitude: number; lat: number | null; lon: number | null; radius_miles: number; created_at: number };
-    return {
-      token: row.token,
-      city: row.city,
-      minMagnitude: row.min_magnitude,
-      lat: row.lat,
-      lon: row.lon,
-      radiusMiles: row.radius_miles,
-      createdAt: row.created_at,
-    };
-  });
 }
 
 // ── iOS Waitlist ──────────────────────────────────────────────────────────────
