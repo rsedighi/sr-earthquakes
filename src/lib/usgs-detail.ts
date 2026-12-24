@@ -1,3 +1,4 @@
+import { findLandmark } from '@/lib/landmarks';
 import { getRegionForCoordinates } from '@/lib/regions';
 
 export interface EarthquakeDetail {
@@ -13,6 +14,7 @@ export interface EarthquakeDetail {
   significance: number;
   url?: string;
   region: string;
+  landmark?: string | null;
 }
 
 export async function fetchEarthquakeDetail(id: string, timeoutMs = 5000): Promise<EarthquakeDetail | null> {
@@ -41,6 +43,7 @@ export async function fetchEarthquakeDetail(id: string, timeoutMs = 5000): Promi
       significance: feature.properties.sig,
       url: feature.properties.url,
       region: getRegionForCoordinates(latitude, longitude),
+      landmark: findLandmark(latitude, longitude),
     };
   } catch {
     return null;

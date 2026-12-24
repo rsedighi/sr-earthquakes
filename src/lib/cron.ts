@@ -8,6 +8,7 @@
  *   4. If new Bay Area quakes were found, POST to EarthquakeRoom DO → fans out to WebSocket clients.
  *   5. Enqueue Bay Area M2.5+ quakes to NOTIFICATION_QUEUE for iPhone and browser alerts.
  */
+import { findLandmark } from './landmarks';
 import { getEarthquakeFeed, setEarthquakeFeed } from './kv';
 import type { USGSResponse, USGSFeature } from './types';
 import { featuresToInsertable, isInBayArea, upsertEarthquakes } from './earthquakes-db';
@@ -160,7 +161,13 @@ export async function handleScheduled(env: CronEnv): Promise<void> {
         new Request('https://do-internal/broadcast', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'new_earthquake', earthquakes: bayAreaQuakes }),
+          body: JSON.stringify({
+            type: 'new_earthquake',
+            earthquakes: bayAreaQuakes.map((f) => ({
+              ...f,
+              properties: { ...f.properties, landmark: findLandmark(f.geometry.coordinates[1], f.geometry.coordinates[0]) },
+            })),
+          }),
         }),
       );
     } catch (err) {

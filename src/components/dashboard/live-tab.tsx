@@ -1,5 +1,6 @@
 'use client';
 
+import { quakeLine, quakeLineInText } from '@/lib/quake-place';
 import { useState, useCallback, useMemo, useEffect, type ReactNode } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import dynamic from 'next/dynamic';
@@ -93,7 +94,7 @@ function WeeklyContextBanner({
             <span className="font-medium" style={{ color: getMagnitudeColor(largestRecent.magnitude) }}>
               M{(largestRecent.magnitude ?? 0).toFixed(1)}
             </span>
-            {' '}near {largestRecent.place?.split(',')[0] || 'Bay Area'}
+            {' '}{quakeLineInText(largestRecent)}
           </>
         )}
         {feltCount > 0 && (
@@ -175,7 +176,7 @@ function ActiveSafetyPanel({
           <p className={`text-xs font-semibold uppercase tracking-wider ${urgent ? 'text-red-300' : 'text-amber-300'}`}>
             If you are feeling shaking now
           </p>
-          <p className="text-sm text-neutral-300 mt-1">Recent M{earthquake.magnitude.toFixed(1)} event · {earthquake.place}</p>
+          <p className="text-sm text-neutral-300 mt-1">Recent M{earthquake.magnitude.toFixed(1)} event · {quakeLine(earthquake)}</p>
           <h2 id="active-safety-title" className="text-lg sm:text-xl font-semibold mt-2">Drop, Cover, and Hold On</h2>
           <p className="text-sm text-neutral-300 mt-2 leading-relaxed">
             Drop to your hands and knees, take cover under sturdy furniture, and hold on until the shaking stops. If indoors, stay inside and away from windows.
@@ -521,7 +522,7 @@ export function LiveTab({
                 const formattedMag = typeof eq.magnitude === 'number' && !isNaN(eq.magnitude) && eq.magnitude > 0
                   ? eq.magnitude.toFixed(1)
                   : '—';
-                const locationLabel = getLocationContext(eq.latitude, eq.longitude, unitSystem).formattedLocation || eq.place?.split(',')[0] || 'Bay Area';
+                const locationLabel = quakeLine(eq, unitSystem);
                 return (
                   <a
                     key={eq.id}
@@ -540,7 +541,7 @@ export function LiveTab({
                       {formattedMag}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-xs text-white truncate font-medium">
+                      <div className="text-xs text-white font-medium">
                         {locationLabel}
                       </div>
                       <div className="flex items-center gap-2 mt-0.5">

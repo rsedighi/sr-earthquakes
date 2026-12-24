@@ -3,6 +3,7 @@
  * Replaces lib/server-data.ts (Next.js / server-only / cacheLife incompatible).
  * All functions use native fetch — caching handled at edge by wrangler.toml TTLs + KV.
  */
+import { findLandmark } from './landmarks';
 import type { Earthquake, EarthquakeFeedSnapshot, USGSFeature, USGSResponse } from './types';
 import { getRegionForCoordinates } from './regions';
 import { getEarthquakeFeed, getLastKnownEarthquakeFeed, setEarthquakeFeed } from './kv';
@@ -34,6 +35,7 @@ function parseFeature(f: USGSFeature): Earthquake | null {
     significance: f.properties.sig,
     url:        f.properties.url,
     region:     getRegionForCoordinates(lat, lon),
+    landmark: findLandmark(lat, lon),
   };
 }
 

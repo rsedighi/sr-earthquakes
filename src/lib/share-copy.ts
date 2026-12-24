@@ -1,9 +1,10 @@
 import type { UnitSystem } from '@/lib/unit-context';
-import { formatPlaceDistance } from '@/lib/units';
+import { famousName, quakeLineInText } from '@/lib/quake-place';
 
 interface ShareableQuake {
   magnitude: number | null | undefined;
   place: string | null | undefined;
+  landmark?: string | null;
   timestamp: number;
 }
 
@@ -13,10 +14,7 @@ interface ShareableQuake {
  */
 export function earthquakeShareCopy(quake: ShareableQuake, unitSystem: UnitSystem = 'imperial') {
   const mag = typeof quake.magnitude === 'number' && !isNaN(quake.magnitude) ? `M${quake.magnitude.toFixed(1)} earthquake` : 'Earthquake';
-  const place = quake.place ? formatPlaceDistance(quake.place, unitSystem) : '';
-  // USGS places look like "12 km SE of Livermore, CA", "Livermore, CA", or "Northern California".
-  const where = !place ? 'in the Bay Area' : /^\d/.test(place) ? place : place.includes(',') ? `near ${place}` : `in ${place}`;
-  const title = `${mag} ${where}`;
+  const title = famousName(quake.place) ? `${mag}: ${quakeLineInText(quake, unitSystem)}` : `${mag} ${quakeLineInText(quake, unitSystem)}`;
   const when = new Date(quake.timestamp).toLocaleString('en-US', {
     timeZone: 'America/Los_Angeles',
     month: 'short',

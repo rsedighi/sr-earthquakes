@@ -12,6 +12,7 @@ interface ShareQuakeOptions {
   url: string;
   magnitude: number;
   place: string;
+  landmark?: string | null;
   timestamp: number;
   source: string;
 }
@@ -19,10 +20,10 @@ interface ShareQuakeOptions {
 const CARD_WAIT_MS = 700;
 
 /** Sharing for one quake: native sheet with the picture card, direct links, copy, and tracking. */
-export function useShareQuake({ id, url, magnitude, place, timestamp, source }: ShareQuakeOptions) {
+export function useShareQuake({ id, url, magnitude, place, landmark, timestamp, source }: ShareQuakeOptions) {
   const { unitSystem } = useUnits();
   const [copied, setCopied] = useState(false);
-  const { title, text } = earthquakeShareCopy({ magnitude, place, timestamp }, unitSystem);
+  const { title, text } = earthquakeShareCopy({ magnitude, place, landmark, timestamp }, unitSystem);
   const cardUrl = shareCardUrl(id, { square: true, unitSystem });
   const card = useRef<Promise<File | null> | null>(null);
 

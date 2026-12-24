@@ -1,5 +1,6 @@
 'use client';
 
+import { quakePlace } from '@/lib/quake-place';
 import { useMemo } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import {
@@ -37,7 +38,7 @@ export function HeroQuake({
   
   const notableQuake = useMemo(() => earthquakes[0], [earthquakes]);
   
-  const locationContext = notableQuake ? getLocationContext(notableQuake.latitude, notableQuake.longitude, unitSystem) : null;
+  const where = notableQuake ? quakePlace(notableQuake, unitSystem) : null;
   
   if (!notableQuake) return null;
   
@@ -120,10 +121,10 @@ export function HeroQuake({
               )}
             </div>
             <h2 className="text-base sm:text-lg font-semibold text-white truncate group-hover:text-white/90">
-              {locationContext?.formattedLocation || notableQuake.place?.split(',')[0] || 'Bay Area'}
+              {where?.name}
             </h2>
             <p className="text-xs sm:text-sm text-neutral-500 truncate">
-              {getMagnitudeLabel(notableQuake.magnitude)} earthquake • {formatPlaceDistance(notableQuake.place, unitSystem)}
+              {getMagnitudeLabel(notableQuake.magnitude)} earthquake{where?.area ? ` • ${where.area}` : ''}
             </p>
           </div>
           

@@ -3,6 +3,7 @@
  * reported, and what else has been felt lately. Served by GET /api/community
  * and rendered server-side on the page.
  */
+import { findLandmark } from './landmarks';
 import { rowToComment, type Comment } from './d1';
 import { fetchEarthquakeDetail } from './usgs-detail';
 import { kmBetween } from './regions';
@@ -18,6 +19,7 @@ export interface CommunityQuake {
   ids: string[];
   magnitude: number;
   place: string;
+  landmark?: string | null;
   timestamp: number;
   latitude: number;
   longitude: number;
@@ -32,7 +34,7 @@ export interface CommunityQuake {
 
 export interface CommunityFeedItem {
   report: Comment;
-  quake: Pick<CommunityQuake, 'id' | 'magnitude' | 'place' | 'timestamp'>;
+  quake: Pick<CommunityQuake, 'id' | 'magnitude' | 'place' | 'landmark' | 'timestamp'>;
 }
 
 export interface CommunityOverview {
@@ -80,6 +82,7 @@ function toQuake(r: QuakeRow): CommunityQuake {
     ids: [r.id],
     magnitude: r.magnitude,
     place: r.place ?? 'Unknown location',
+    landmark: findLandmark(r.latitude, r.longitude),
     timestamp: r.time_ms,
     latitude: r.latitude,
     longitude: r.longitude,
@@ -146,7 +149,7 @@ export async function getCommunityOverview(db: D1Database, kv: KVNamespace | und
                 FROM comments c JOIN earthquakes e ON e.id = c.earthquake_id
                 WHERE c.created_at >= ? AND c.parent_id IS NULL AND c.hidden = 0 AND ${NOT_TALLY}
                 GROUP BY e.id ORDER BY e.time_ms DESC LIMIT 100`).bind(now - 30 * DAY),
-    db.prepare(`SELECT c.*, e.magnitude, e.place, e.time_ms
+    db.prepare(`SELECT c.*, e.magnitude, e.place, e.time_ms, e.latitude AS quake_lat, e.longitude AS quake_lon
                 FROM comments c JOIN earthquakes e ON e.id = c.earthquake_id
                 WHERE c.parent_id IS NULL AND c.hidden = 0 AND ${NOT_TALLY}
                 ORDER BY c.created_at DESC LIMIT 60`),
@@ -196,6 +199,7 @@ export async function getCommunityOverview(db: D1Database, kv: KVNamespace | und
         id: r.earthquake_id as string,
         magnitude: r.magnitude as number,
         place: (r.place as string | null) ?? 'Unknown location',
+        landmark: findLandmark(r.quake_lat as number, r.quake_lon as number),
         timestamp: r.time_ms as number,
       },
     })),

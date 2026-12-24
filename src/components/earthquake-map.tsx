@@ -1,5 +1,6 @@
 'use client';
 
+import { quakeLine } from '@/lib/quake-place';
 import { useEffect, useRef, useState } from 'react';
 import type { Earthquake } from '@/lib/types';
 import { getMagnitudeColor, getMagnitudeLabel } from '@/lib/analysis';
@@ -259,7 +260,7 @@ export function EarthquakeMap({
               {displayQuake.magnitude.toFixed(1)}
             </div>
             <div className="flex-1 min-w-0">
-              <div className="font-medium text-sm truncate">{displayQuake.place}</div>
+              <div className="font-medium text-sm truncate">{quakeLine(displayQuake)}</div>
               <div className="text-xs text-neutral-400 mt-1">
                 {formatDistanceToNow(displayQuake.time, { addSuffix: true })}
               </div>

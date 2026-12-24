@@ -1,5 +1,6 @@
 'use client';
 
+import { quakeLine } from '@/lib/quake-place';
 import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import Link from 'next/link';
@@ -20,7 +21,6 @@ export function FeltItPrompt({
   onDismiss: () => void;
 }) {
   const { unitSystem } = useUnits();
-  const locationContext = getLocationContext(earthquake.latitude, earthquake.longitude, unitSystem);
   
   useEffect(() => {
     const timer = setTimeout(onDismiss, 20000);
@@ -48,7 +48,7 @@ export function FeltItPrompt({
           <div>
             <div className="text-sm font-medium text-white">Did you feel that?</div>
             <div className="text-xs text-neutral-300">
-              {locationContext.formattedLocation || earthquake.place?.split(',')[0] || 'Bay Area'}
+              {quakeLine(earthquake, unitSystem)}
             </div>
           </div>
           <button 
@@ -97,7 +97,6 @@ export function NewEarthquakeToast({
   
   const largest = newQuakes.reduce((max, eq) => eq.magnitude > max.magnitude ? eq : max);
   const hasSignificant = largest.magnitude >= 2.5;
-  const largestLocationContext = getLocationContext(largest.latitude, largest.longitude, unitSystem);
   
   return (
     <div className={`fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 animate-slide-up ${
@@ -120,7 +119,7 @@ export function NewEarthquakeToast({
           </div>
           {hasSignificant && (
             <div className="text-xs text-neutral-300 truncate">
-              {largestLocationContext.formattedLocation || largest.place?.split(',')[0] || 'Bay Area'}
+              {quakeLine(largest, unitSystem)}
             </div>
           )}
         </div>

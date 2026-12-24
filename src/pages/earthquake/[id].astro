@@ -8,7 +8,8 @@ import { QuakeCommentsIsland, QuakeMapIsland, QuakeWeekIsland } from '@/componen
 import { fetchEarthquakeDetail } from '@/lib/usgs-detail';
 import { getFeltHere } from '@/lib/d1';
 import { loadHomepageSnapshot } from '@/lib/server-data';
-import { formatCoordinates, magnitudeMeaning, plainPlace } from '@/lib/quake-facts';
+import { famousName, quakeLineInText, quakePlace } from '@/lib/quake-place';
+import { formatCoordinates, magnitudeMeaning } from '@/lib/quake-facts';
 import { earthquakeShareCopy } from '@/lib/share-copy';
 import { getMagnitudeColor, getMagnitudeLabel } from '@/lib/analysis';
 import { getRegionById, getLocationContext, BAY_AREA_LANDMARKS } from '@/lib/regions';
@@ -35,8 +36,8 @@ const magnitudeColor = getMagnitudeColor(earthquake.magnitude);
 const magnitudeLabel = getMagnitudeLabel(earthquake.magnitude);
 
 const formattedDate = earthquake.time.toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric', month: 'long', day: 'numeric' });
-const title = `M${earthquake.magnitude.toFixed(1)} Earthquake ${earthquake.place} - ${formattedDate}`;
-const description = `A ${magnitudeLabel.toLowerCase()} magnitude ${earthquake.magnitude.toFixed(1)} earthquake occurred ${earthquake.place} on ${formattedDate} at a depth of ${earthquake.depth.toFixed(1)}km.${feltTotal > 0 ? ` Felt by ${feltTotal} ${feltTotal === 1 ? 'person' : 'people'}.` : ''} View detailed seismic data.`;
+const title = `M${earthquake.magnitude.toFixed(1)} Earthquake ${quakeLineInText(earthquake)} - ${formattedDate}`;
+const description = `A ${magnitudeLabel.toLowerCase()} magnitude ${earthquake.magnitude.toFixed(1)} earthquake occurred ${quakeLineInText(earthquake)} on ${formattedDate} at a depth of ${earthquake.depth.toFixed(1)}km.${feltTotal > 0 ? ` Felt by ${feltTotal} ${feltTotal === 1 ? 'person' : 'people'}.` : ''} View detailed seismic data.`;
 
 const eventSchema = generateEarthquakeEventSchema({
   id: earthquake.id,
@@ -80,14 +81,10 @@ const pageUrl = `${baseUrl}/earthquake/${earthquake.id}`;
 const { title: shareTitle } = earthquakeShareCopy(earthquake);
 const usgsUrl = earthquake.url || `https://earthquake.usgs.gov/earthquakes/eventpage/${earthquake.id}`;
 
-// The headline says it the way people do; the exact spot goes in the sentence below.
-const nearCity = locationContext.isInBayArea && locationContext.distanceKm <= 8 ? locationContext.nearestCity : null;
-// USGS names historic quakes outright, e.g. "The 1989 Loma Prieta, California Earthquake".
-const famousName = /earthquake$/i.test(earthquake.place.trim())
-  ? earthquake.place.trim().replace(/^the /i, '').replace(/, California/i, '').replace(/earthquake$/i, 'earthquake')
-  : null;
-const spoken = (text: string) => plainPlace(text.replace(/, (CA|California)$/, ''));
-const spokenPlace = { imperial: spoken(place.imperial), metric: spoken(place.metric) };
+// Named the way people say it; the official USGS wording is under "For the record".
+const famous = famousName(earthquake.place);
+const where = { imperial: quakePlace(earthquake, 'imperial'), metric: quakePlace(earthquake, 'metric') };
+const midSentence = (name: string) => (name.startsWith('Near ') ? `near${name.slice(4)}` : /^\d/.test(name) ? name : `in ${name}`);
 const isThisYear = earthquake.time.getFullYear() === new Date().getFullYear();
 const spokenDate = earthquake.time.toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'long', month: 'long', day: 'numeric', ...(isThisYear ? {} : { year: 'numeric' }) });
 const spokenTime = earthquake.time.toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' });
@@ -124,12 +121,12 @@ const weekQuakes = Date.now() - earthquake.timestamp < 7 * 86_400_000
 
       <header class="mt-5 max-w-4xl">
         <h1 class="text-balance text-[2.6rem] font-bold leading-[1.05] tracking-tight sm:text-6xl">
-          {famousName
-            ? <>Magnitude <span class="tabular-nums" style={`color: ${magnitudeColor}`}>{earthquake.magnitude.toFixed(1)}</span>: the {famousName}</>
-            : <>{earthquake.magnitude >= 8 && earthquake.magnitude < 9 ? 'An' : 'A'}{' '}<span class="tabular-nums" style={`color: ${magnitudeColor}`}>{earthquake.magnitude.toFixed(1)}</span> earthquake {nearCity ? `near ${nearCity}` : <UnitValue {...spokenPlace} />}</>}
+          {famous
+            ? <>Magnitude <span class="tabular-nums" style={`color: ${magnitudeColor}`}>{earthquake.magnitude.toFixed(1)}</span>: the {famous}</>
+            : <>{earthquake.magnitude >= 8 && earthquake.magnitude < 9 ? 'An' : 'A'}{' '}<span class="tabular-nums" style={`color: ${magnitudeColor}`}>{earthquake.magnitude.toFixed(1)}</span> earthquake <UnitValue imperial={midSentence(where.imperial.name)} metric={midSentence(where.metric.name)} /></>}
         </h1>
         <p class="mt-5 max-w-[60ch] text-lg leading-relaxed text-neutral-200 sm:text-xl">
-          It struck {spokenDate} at {spokenTime}{nearCity && <>, <UnitValue {...spokenPlace} /></>}. {magnitudeMeaning(earthquake.magnitude)}
+          It struck {spokenDate} at {spokenTime}{where.imperial.area && ` in the ${where.imperial.area}`}. {magnitudeMeaning(earthquake.magnitude)}
         </p>
       </header>
 
@@ -140,7 +137,7 @@ const weekQuakes = Date.now() - earthquake.timestamp < 7 * 86_400_000
             <QuakeCommentsIsland client:load earthquakeId={earthquake.id} usgsFelt={earthquake.felt ?? 0} timestamp={earthquake.timestamp} />
           </section>
           <div>
-            <ShareEarthquake client:visible id={earthquake.id} url={pageUrl} magnitude={earthquake.magnitude} place={earthquake.place} timestamp={earthquake.timestamp} />
+            <ShareEarthquake client:visible id={earthquake.id} url={pageUrl} magnitude={earthquake.magnitude} place={earthquake.place} landmark={earthquake.landmark} timestamp={earthquake.timestamp} />
           </div>
         </div>
 
@@ -178,6 +175,7 @@ const weekQuakes = Date.now() - earthquake.timestamp < 7 * 86_400_000
           <h2 id="record-heading" class="mb-3 text-xl font-bold">For the record</h2>
           <dl class="divide-y divide-white/10 text-sm [&>div]:flex [&>div]:justify-between [&>div]:gap-6 [&>div]:py-2.5 [&_dd]:text-right [&_dt]:text-neutral-400">
             <div><dt>Magnitude</dt><dd>{earthquake.magnitude.toFixed(2)} ({magnitudeLabel.toLowerCase()})</dd></div>
+            <div><dt>USGS location</dt><dd><UnitValue {...place} /></dd></div>
             <div><dt>Epicenter</dt><dd>{formatCoordinates(earthquake.latitude, earthquake.longitude)}</dd></div>
             <div><dt>Depth</dt><dd><UnitValue {...depth} /></dd></div>
             {region && <div><dt>Fault system</dt><dd>{region.faultLine}</dd></div>}

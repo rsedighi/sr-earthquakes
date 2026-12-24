@@ -10,6 +10,7 @@ interface ShareEarthquakeProps {
   url: string;
   magnitude: number;
   place: string;
+  landmark?: string | null;
   timestamp: number;
 }
 
@@ -23,9 +24,9 @@ export function ShareEarthquake(props: ShareEarthquakeProps) {
   );
 }
 
-function ShareEarthquakeCard({ id, url, magnitude, place, timestamp }: ShareEarthquakeProps) {
+function ShareEarthquakeCard({ id, url, magnitude, place, landmark, timestamp }: ShareEarthquakeProps) {
   const { unitSystem } = useUnits();
-  const { title, copied, share, copyLink, links, track } = useShareQuake({ id, url, magnitude, place, timestamp, source: 'earthquake' });
+  const { title, copied, share, copyLink, links, track } = useShareQuake({ id, url, magnitude, place, landmark, timestamp, source: 'earthquake' });
   const imageUrl = shareCardUrl(id, { unitSystem });
   const squareUrl = shareCardUrl(id, { square: true, unitSystem });
 

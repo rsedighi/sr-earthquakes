@@ -15,6 +15,7 @@ interface USGSFeature {
     url: string;
     felt: number | null;
     feltHere?: number;
+    landmark?: string | null;
     sig: number;
   };
   geometry: {
@@ -65,6 +66,7 @@ function convertFeature(feature: USGSFeature): Earthquake {
     depth: typeof depth === 'number' && !isNaN(depth) ? depth : 0,
     felt: feature.properties?.felt ?? null,
     feltHere: feature.properties?.feltHere,
+    landmark: feature.properties?.landmark,
     significance: feature.properties?.sig ?? 0,
     url: feature.properties?.url || (feature.id ? `https://earthquake.usgs.gov/earthquakes/eventpage/${feature.id}` : 'https://earthquake.usgs.gov/'),
     region: getRegionForCoordinates(latitude, longitude),

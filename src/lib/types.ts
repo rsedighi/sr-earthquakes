@@ -12,6 +12,8 @@ export interface Earthquake {
   felt: number | null;
   /** The Bay Tremor part of `felt`. APIs send it beside the raw USGS count. */
   feltHere?: number;
+  /** Closest well-known place, set on the server (`findLandmark`). Shown through `quakePlace`. */
+  landmark?: string | null;
   significance: number;
   url: string;
   region: string;

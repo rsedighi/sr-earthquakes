@@ -156,8 +156,8 @@ export function Dashboard({ historicalSummary, initialTab = 'live', initialFeed 
     try {
       const res = await fetch(`/api/earthquakes/list?all=true`);
       if (res.ok) {
-        const data = await res.json() as { earthquakes: Array<{ id: string; magnitude: number; place: string; time: string; timestamp: number; latitude: number; longitude: number; depth: number; felt: number | null; feltHere?: number; significance: number; url: string; region: string; }> };
-        const quakes = data.earthquakes.map((eq: { id: string; magnitude: number; place: string; time: string; timestamp: number; latitude: number; longitude: number; depth: number; felt: number | null; feltHere?: number; significance: number; url: string; region: string; }) => combineFelt({
+        const data = await res.json() as { earthquakes: Array<{ id: string; magnitude: number; place: string; time: string; timestamp: number; latitude: number; longitude: number; depth: number; felt: number | null; feltHere?: number; landmark?: string | null; significance: number; url: string; region: string; }> };
+        const quakes = data.earthquakes.map((eq: { id: string; magnitude: number; place: string; time: string; timestamp: number; latitude: number; longitude: number; depth: number; felt: number | null; feltHere?: number; landmark?: string | null; significance: number; url: string; region: string; }) => combineFelt({
           ...eq,
           time: new Date(eq.time),
         }));

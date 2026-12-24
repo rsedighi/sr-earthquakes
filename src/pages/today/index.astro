@@ -1,4 +1,5 @@
 ---
+import { quakeLine, quakeLineInText } from '@/lib/quake-place';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { MonitorAreaIsland } from '@/components/monitor-area-island';
 import { loadAllEarthquakes } from '@/lib/server-data';
@@ -135,7 +136,7 @@ const updatedAt = new Date(now).toLocaleTimeString();
           Real-time seismic activity in the San Francisco Bay Area.
           Last earthquake: <span class="text-white font-semibold">{timeSinceLastQuake}</span>
           {mostRecent && (
-            <span class="text-neutral-500"> (M{mostRecent.magnitude.toFixed(1)} {mostRecent.place.split(',')[0]})</span>
+            <span class="text-neutral-500"> (M{mostRecent.magnitude.toFixed(1)} {quakeLineInText(mostRecent)})</span>
           )}
         </p>
       </header>
@@ -184,7 +185,7 @@ const updatedAt = new Date(now).toLocaleTimeString();
             Did You Feel It?
           </h2>
           <p class="text-neutral-300">
-            A M{lastHour[0].magnitude.toFixed(1)} earthquake occurred {formatTimeAgo(lastHour[0].timestamp)} near {lastHour[0].place}.{' '}
+            A M{lastHour[0].magnitude.toFixed(1)} earthquake occurred {formatTimeAgo(lastHour[0].timestamp)} {quakeLineInText(lastHour[0])}.{' '}
             <a href={`/earthquake/${lastHour[0].id}`} class="text-amber-400 hover:text-amber-300 underline">View details and report if you felt it →</a>
           </p>
         </div>
@@ -251,7 +252,7 @@ const updatedAt = new Date(now).toLocaleTimeString();
                           <span class="text-lg">{eq.magnitude.toFixed(1)}</span>
                         </div>
                         <div class="flex-1 min-w-0">
-                          <div class="font-medium truncate">{eq.place}</div>
+                          <div class="font-medium truncate">{quakeLine(eq)}</div>
                           <div class="text-sm text-neutral-500 flex flex-wrap gap-x-3">
                             <span>{formatTimeAgo(eq.timestamp)}</span>
                             <span>{eq.depth.toFixed(1)}km deep</span>

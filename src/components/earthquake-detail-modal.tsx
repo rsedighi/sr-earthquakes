@@ -1,5 +1,6 @@
 'use client';
 
+import { quakePlace } from '@/lib/quake-place';
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { formatDistanceToNow } from 'date-fns';
@@ -110,10 +111,7 @@ export function EarthquakeDetailModal({ earthquake, onClose, allEarthquakes = []
   const nearbyQuakes = useMemo(() => nearby.slice(0, 50).map((n) => n.quake), [nearby]);
 
   const color = getMagnitudeColor(earthquake.magnitude);
-  const place = plainPlace(
-    getLocationContext(earthquake.latitude, earthquake.longitude, unitSystem).formattedLocation
-    || formatPlaceDistance(earthquake.place, unitSystem),
-  );
+  const { name: place, area } = quakePlace(earthquake, unitSystem);
   const depth = plainPlace(formatDepth(earthquake.depth, unitSystem));
 
   return (
@@ -146,7 +144,7 @@ export function EarthquakeDetailModal({ earthquake, onClose, allEarthquakes = []
             <div className="min-w-0">
               <h2 id="quake-popup-title" className="text-balance text-xl font-semibold leading-tight sm:text-2xl">{place}</h2>
               <p className="mt-1 text-sm text-neutral-300">
-                {getMagnitudeLabel(earthquake.magnitude)}. {magnitudeMeaning(earthquake.magnitude)}
+                {area && `${area}. `}{magnitudeMeaning(earthquake.magnitude)}
               </p>
             </div>
           </div>
@@ -211,6 +209,7 @@ function ShareBar({ earthquake }: { earthquake: Earthquake }) {
     url: `${window.location.origin}${earthquakePagePath(earthquake.id)}`,
     magnitude: earthquake.magnitude,
     place: earthquake.place,
+    landmark: earthquake.landmark,
     timestamp: earthquake.timestamp,
     source: 'popup',
   });

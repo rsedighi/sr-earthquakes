@@ -1,3 +1,4 @@
+import { findLandmark } from '@/lib/landmarks';
 import type { APIRoute } from 'astro';
 import { getFeltHere } from '@/lib/d1';
 import { getEarthquakeFeed, getLastKnownEarthquakeFeed, setEarthquakeFeed } from '@/lib/kv';
@@ -52,8 +53,10 @@ function isFresh(generatedAt: number, now = Date.now()) {
 async function filteredResponse(db: D1Database | undefined, data: FeedResponse, source: string, cacheControl: string) {
   // Bay Tremor's own count travels beside USGS's `felt`, which stays untouched.
   const feltHere = await getFeltHere(db, Date.now() - 8 * 86_400_000);
-  const features = filterBayArea(data.features).map((f) =>
-    f.id && feltHere[f.id] ? { ...f, properties: { ...f.properties, feltHere: feltHere[f.id] } } : f);
+  const features = filterBayArea(data.features).map((f) => {
+    const [lon, lat] = f.geometry.coordinates;
+    return { ...f, properties: { ...f.properties, feltHere: f.id ? feltHere[f.id] : undefined, landmark: findLandmark(lat, lon) } };
+  });
   return Response.json(
     { ...data, features },
     { headers: { 'Cache-Control': cacheControl, 'X-BayTremor-Feed': source } },

@@ -1,5 +1,6 @@
 'use client';
 
+import { quakeLine } from '@/lib/quake-place';
 import { useEffect, useRef, useState } from 'react';
 import type { MapLayerMouseEvent } from 'maplibre-gl';
 import type { Earthquake } from '@/lib/types';
@@ -153,7 +154,7 @@ export function EarthquakeDetailMap({
                   </div>
                 </div>
               </div>
-              <div className="text-sm text-neutral-200 mb-2">{formatPlaceDistance(earthquake.place, unitSystem)}</div>
+              <div className="text-sm text-neutral-200 mb-2">{quakeLine(earthquake, unitSystem)}</div>
               <div className="text-xs text-neutral-400 space-y-1">
                 <div>Depth: {formatDepth(earthquake.depth, unitSystem)}</div>
                 <div>Lat: {earthquake.latitude.toFixed(4)}°</div>
@@ -165,7 +166,7 @@ export function EarthquakeDetailMap({
               <div className="font-bold" style={{ color: getMagnitudeColor(popupQuake.magnitude) }}>
                 M{popupQuake.magnitude.toFixed(1)}
               </div>
-              <div className="text-neutral-300">{getLocationContext(popupQuake.latitude, popupQuake.longitude, unitSystem).formattedLocation || formatPlaceDistance(popupQuake.place, unitSystem)}</div>
+              <div className="text-neutral-300">{quakeLine(popupQuake, unitSystem)}</div>
               <div className="text-xs text-neutral-500">
                 {format(popupQuake.time, 'MMM d, yyyy')}
               </div>

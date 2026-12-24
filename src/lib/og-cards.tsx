@@ -1,6 +1,6 @@
-import { getMagnitudeColor, getMagnitudeLabel } from '@/lib/analysis';
-import { getLocationContext, getRegionById } from '@/lib/regions';
-import { formatDepthDeep, formatDistance, formatPlaceDistance } from '@/lib/units';
+import { getMagnitudeColor } from '@/lib/analysis';
+import type { CardMap } from '@/lib/card-map';
+import { quakePlace } from '@/lib/quake-place';
 import type { UnitSystem } from '@/lib/unit-context';
 import type { EarthquakeDetail } from '@/lib/usgs-detail';
 
@@ -30,186 +30,70 @@ function Logo({ size = 56 }: { size?: number }) {
   );
 }
 
-function Brand({ subtitle }: { subtitle: string }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-      <Logo />
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
-        <span style={{ color: '#fff', fontSize: 26, fontWeight: 700 }}>Bay Tremor</span>
-        <span style={{ color: '#737373', fontSize: 16, fontWeight: 500 }}>{subtitle}</span>
-      </div>
-    </div>
-  );
-}
+/** Where the epicenter sits on each card, clear of the text. */
+export const EPICENTER = { wide: { x: 880, y: 300 }, square: { x: 540, y: 350 } };
 
-function Pill({ color, children }: { color: string; children: string }) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        padding: '10px 18px',
-        borderRadius: 12,
-        background: `${color}1f`,
-        border: `1px solid ${color}55`,
-        color,
-        fontSize: 18,
-        fontWeight: 700,
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-function Detail({ icon, text }: { icon: 'clock' | 'depth' | 'pin'; text: string }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#737373" strokeWidth="2" strokeLinecap="round">
-        {icon === 'clock' && <circle cx="12" cy="12" r="10" />}
-        {icon === 'clock' && <path d="M12 6v6l4 2" />}
-        {icon === 'depth' && <path d="M12 3v14m-5-5 5 5 5-5M5 21h14" />}
-        {icon === 'pin' && <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />}
-        {icon === 'pin' && <circle cx="12" cy="10" r="3" />}
-      </svg>
-      <span style={{ color: '#a3a3a3', fontSize: 22, fontWeight: 500 }}>{text}</span>
-    </div>
-  );
-}
-
-export function EarthquakeCard({ quake, square = false, units = 'imperial' }: { quake: EarthquakeDetail; square?: boolean; units?: UnitSystem }) {
-  const hasMag = typeof quake.magnitude === 'number' && !isNaN(quake.magnitude);
+/** The quake on a real street map, named the way people say it. */
+export function EarthquakeCard({ quake, map, square = false, units = 'imperial' }: {
+  quake: EarthquakeDetail;
+  map: CardMap | null;
+  square?: boolean;
+  units?: UnitSystem;
+}) {
+  const { width, height } = square ? SQUARE_SIZE : OG_SIZE;
   const color = getMagnitudeColor(quake.magnitude);
-  const label = getMagnitudeLabel(quake.magnitude);
-  const region = getRegionById(quake.region);
-  const context = getLocationContext(quake.latitude, quake.longitude);
-  // USGS place is authoritative; our nearest-city context becomes the subline.
-  const headline = truncate(formatPlaceDistance(quake.place, units) || context.formattedLocation || 'Bay Area', square ? 40 : 44);
-  const subline = context.nearestCity !== 'Unknown' && !quake.place?.includes(context.nearestCity)
-    ? `${context.distanceKm < 1.6 ? 'Near' : `${formatDistance(context.distanceKm, units)} ${context.direction ? `${context.direction} of` : 'from'}`} ${context.nearestCity}`
-    : null;
-
-  const date = quake.time.toLocaleDateString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-  const time = quake.time.toLocaleTimeString('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
-  const depth = formatDepthDeep(quake.depth, units);
-  const coords = `${quake.latitude.toFixed(3)}°N, ${Math.abs(quake.longitude).toFixed(3)}°W`;
-  const tile = square ? 300 : 220;
+  const hasMag = typeof quake.magnitude === 'number' && !isNaN(quake.magnitude);
+  const { name, area } = quakePlace(quake, units);
+  const headline = truncate(name, 60);
+  const { x, y } = EPICENTER[square ? 'square' : 'wide'];
+  const pad = square ? 64 : 56;
+  const when = quake.time.toLocaleString('en-US', {
+    timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+    ...(Date.now() - quake.timestamp > 300 * 86_400_000 ? { year: 'numeric' as const } : {}),
+  });
 
   return (
-    <div
-      style={{
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        padding: square ? 72 : 56,
-        fontFamily: 'Inter',
-        backgroundColor: '#0a0a0a',
-        backgroundImage: `radial-gradient(circle at ${square ? '50% 42%' : '18% 55%'}, ${color}33 0%, transparent ${square ? '55%' : '45%'}), linear-gradient(135deg, #0a0a0a 0%, #141414 50%, #0a0a0a 100%)`,
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Brand subtitle="Live Bay Area earthquake tracking" />
-        {!square && (
-          <div
-            style={{
-              display: 'flex',
-              padding: '10px 16px',
-              borderRadius: 12,
-              background: '#ffffff0a',
-              border: '1px solid #ffffff14',
-              color: '#8a8a8a',
-              fontSize: 17,
-              fontWeight: 500,
-            }}
-          >
-            {coords}
-          </div>
-        )}
-      </div>
-
+    <div style={{ width, height, display: 'flex', position: 'relative', fontFamily: 'Inter', backgroundColor: '#101211' }}>
+      <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: 'absolute', top: 0, left: 0 }}>
+        {map && <path d={map.green} fill="#17231b" />}
+        {map && <path d={map.water} fill="#14273a" />}
+        {map && <path d={map.streets} fill="none" stroke="#2b2e2d" strokeWidth="2" />}
+        {map && <path d={map.roads} fill="none" stroke="#4a4e4c" strokeWidth="4" strokeLinejoin="round" />}
+        {map && <path d={map.highways} fill="none" stroke="#777b78" strokeWidth="7" strokeLinejoin="round" />}
+        <circle cx={x} cy={y} r="120" fill={color} fillOpacity="0.14" />
+        <circle cx={x} cy={y} r="68" fill={color} fillOpacity="0.22" />
+        <circle cx={x} cy={y} r="24" fill={color} stroke="#ffffff" strokeWidth="6" />
+      </svg>
       <div
         style={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: square ? 'column' : 'row',
-          alignItems: 'center',
-          justifyContent: square ? 'center' : 'flex-start',
-          gap: square ? 40 : 48,
+          position: 'absolute', top: 0, left: 0, width, height, display: 'flex',
+          backgroundImage: square
+            ? 'linear-gradient(180deg, #0a0a0acc 0%, #0a0a0a00 18%, #0a0a0a00 44%, #0a0a0af2 66%, #0a0a0a 100%)'
+            : 'linear-gradient(90deg, #0a0a0a 0%, #0a0a0af2 38%, #0a0a0a00 68%)',
         }}
-      >
-        <div
-          style={{
-            width: tile,
-            height: tile,
-            flexShrink: 0,
-            borderRadius: 36,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: `${color}1a`,
-            border: `4px solid ${color}66`,
-          }}
-        >
-          <span style={{ color, fontSize: square ? 40 : 30, fontWeight: 700, lineHeight: 1, opacity: 0.85 }}>M</span>
-          <span style={{ color, fontSize: square ? 140 : 104, fontWeight: 800, lineHeight: 1, letterSpacing: -4 }}>
-            {hasMag ? quake.magnitude.toFixed(1) : '—'}
-          </span>
-          <span style={{ color: '#a3a3a3', fontSize: square ? 22 : 18, fontWeight: 700, letterSpacing: 3, marginTop: 10, textTransform: 'uppercase' }}>
-            {label}
-          </span>
+      />
+
+      <div style={{ position: 'absolute', top: 0, left: 0, width, height, padding: pad, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <Logo size={48} />
+          <span style={{ color: '#fff', fontSize: 28, fontWeight: 700 }}>Bay Tremor</span>
         </div>
 
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 14,
-            ...(square ? {} : { flex: 1 }),
-            alignItems: square ? 'center' : 'flex-start',
-            textAlign: square ? 'center' : 'left',
-          }}
-        >
-          <span style={{ color: '#fff', fontSize: square ? 52 : 50, fontWeight: 800, lineHeight: 1.1, letterSpacing: -1 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', maxWidth: square ? width - pad * 2 : 640 }}>
+          <span style={{ color, fontSize: square ? 200 : 168, fontWeight: 800, lineHeight: 1, letterSpacing: -8 }}>
+            {hasMag ? quake.magnitude.toFixed(1) : '?'}
+          </span>
+          <span style={{ color: '#fff', fontSize: headline.length > 34 ? 48 : 58, fontWeight: 800, lineHeight: 1.1, letterSpacing: -1, marginTop: 12 }}>
             {headline}
           </span>
-          {subline && <span style={{ color: '#8a8a8a', fontSize: 24, fontWeight: 500 }}>{subline}</span>}
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: square ? 'column' : 'row',
-              flexWrap: 'wrap',
-              alignItems: square ? 'center' : 'flex-start',
-              gap: square ? 12 : 28,
-              marginTop: 10,
-            }}
-          >
-            <Detail icon="clock" text={`${date} · ${time}`} />
-            <Detail icon="depth" text={depth} />
-            {square && <Detail icon="pin" text={coords} />}
+          <span style={{ color: '#d4d4d4', fontSize: 28, fontWeight: 500, marginTop: 16 }}>{area ? `${area} · ${when}` : when}</span>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 16, marginTop: square ? 40 : 34, fontSize: 28, fontWeight: 700 }}>
+            <span style={{ color: '#fbbf24' }}>{quake.felt ? `${quake.felt.toLocaleString('en-US')} felt it. Did you?` : 'Did you feel it?'}</span>
+            <span style={{ color: '#a3a3a3', fontWeight: 500 }}>baytremor.com</span>
           </div>
         </div>
       </div>
-
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: square ? 'center' : 'space-between', gap: 16, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', justifyContent: square ? 'center' : 'flex-start' }}>
-          {quake.felt ? <Pill color="#a3a3a3">{`${quake.felt.toLocaleString('en-US')} felt it`}</Pill> : null}
-          {region && <Pill color={region.color}>{`${region.areaCode} · ${region.name.split(' / ')[0]}`}</Pill>}
-        </div>
-        {!square && (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-            <span style={{ color: '#fbbf24', fontSize: 20, fontWeight: 700 }}>Did you feel it?</span>
-            <span style={{ color: '#737373', fontSize: 18, fontWeight: 500 }}>baytremor.com</span>
-          </div>
-        )}
-      </div>
-      {square && (
-        <div style={{ display: 'flex', justifyContent: 'center', gap: 12, marginTop: 28, fontSize: 22, fontWeight: 700 }}>
-          <span style={{ color: '#fbbf24' }}>Did you feel it?</span>
-          <span style={{ color: '#737373' }}>baytremor.com</span>
-        </div>
-      )}
+      {map && <span style={{ position: 'absolute', right: 20, bottom: 14, color: '#8a8a8a', fontSize: 15, fontWeight: 500 }}>© OpenStreetMap</span>}
     </div>
   );
 }

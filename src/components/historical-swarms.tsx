@@ -1,5 +1,6 @@
 'use client';
 
+import { quakeLine } from '@/lib/quake-place';
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { format, getYear, differenceInHours, differenceInDays, formatDistanceToNow } from 'date-fns';
 import type { Earthquake, SwarmEvent, SwarmEpisode, DailyActivityCluster } from '@/lib/types';
@@ -727,6 +728,7 @@ function EpisodeDrillDown({ episode, region, onClose, onEarthquakeClick }: Episo
       const query = searchQuery.toLowerCase();
       result = result.filter(eq => 
         eq.place.toLowerCase().includes(query) ||
+        eq.landmark?.toLowerCase().includes(query) ||
         eq.magnitude.toString().includes(query)
       );
     }
@@ -1101,7 +1103,7 @@ function EpisodeDrillDown({ episode, region, onClose, onEarthquakeClick }: Episo
                     className="w-2 h-2 rounded-full flex-shrink-0"
                     style={{ backgroundColor: getMagnitudeColor(eq.magnitude) }}
                   />
-                  <span className="text-sm truncate group-hover:text-white transition-colors">{getLocationContext(eq.latitude, eq.longitude, unitSystem).formattedLocation || eq.place}</span>
+                  <span className="text-sm truncate group-hover:text-white transition-colors">{quakeLine(eq, unitSystem)}</span>
                   {eq.felt && eq.felt > 0 && (
                     <span className="text-xs px-1.5 py-0.5 rounded bg-white/10 text-neutral-300 flex-shrink-0">
                       {eq.felt} felt

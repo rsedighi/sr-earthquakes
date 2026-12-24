@@ -1,5 +1,6 @@
 'use client';
 
+import { quakeLine, quakeLineInText } from '@/lib/quake-place';
 import { useState, useEffect, useMemo } from 'react';
 import { useRealtimeEarthquakes } from '@/hooks/use-realtime-earthquakes';
 import { getMagnitudeColor } from '@/lib/analysis';
@@ -143,7 +144,7 @@ export function FeltEarthquakePage() {
           <h1 className="text-4xl md:text-5xl font-bold mb-4">Did You Feel an Earthquake?</h1>
           <p className="text-xl text-neutral-400 max-w-3xl">
             {mostRecentQuake ? (
-              <>Most recent: <span className="text-white font-semibold">M{(mostRecentQuake.magnitude ?? 0).toFixed(1)}</span> {formatTimeAgo(mostRecentQuake.timestamp)} near <span className="text-white">{mostRecentQuake.place.split(',')[0]}</span></>
+              <>Most recent: <span className="text-white font-semibold">M{(mostRecentQuake.magnitude ?? 0).toFixed(1)}</span> {formatTimeAgo(mostRecentQuake.timestamp)} <span className="text-white">{quakeLineInText(mostRecentQuake)}</span></>
             ) : 'Check recent earthquakes and report what you felt'}
           </p>
         </header>
@@ -191,7 +192,7 @@ export function FeltEarthquakePage() {
               <div>
                 <h2 className="text-xl font-bold text-amber-400 mb-2">Recent Earthquake Detected</h2>
                 <p className="text-neutral-300 mb-3">
-                  A <strong className="text-white">M{(mostRecentQuake.magnitude ?? 0).toFixed(1)}</strong> earthquake occurred {formatTimeAgo(mostRecentQuake.timestamp)} near <strong className="text-white">{mostRecentQuake.place}</strong>.
+                  A <strong className="text-white">M{(mostRecentQuake.magnitude ?? 0).toFixed(1)}</strong> earthquake occurred {formatTimeAgo(mostRecentQuake.timestamp)} <strong className="text-white">{quakeLineInText(mostRecentQuake)}</strong>.
                 </p>
                 <a href={`/earthquake/${mostRecentQuake.id}`} className="inline-flex items-center gap-2 text-amber-400 hover:text-amber-300 font-medium">
                   View earthquake details
@@ -227,7 +228,7 @@ export function FeltEarthquakePage() {
                             <span className="text-lg">{(eq.magnitude ?? 0).toFixed(1)}</span>
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="font-medium truncate">{eq.place}</div>
+                            <div className="font-medium truncate">{quakeLine(eq)}</div>
                             <div className="text-sm text-neutral-500">
                               {formatTimeAgo(eq.timestamp)}
                               {eq.distance !== undefined && <span className="ml-2">{eq.distance.toFixed(1)} mi away</span>}

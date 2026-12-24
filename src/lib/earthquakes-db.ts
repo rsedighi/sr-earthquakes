@@ -6,6 +6,7 @@
  *   • the every-minute cron (src/lib/cron.ts) for live ingest
  *   • the admin backfill route (src/pages/api/admin/backfill-earthquakes.ts)
  */
+import { findLandmark } from './landmarks';
 import type { Earthquake, USGSFeature } from './types';
 import { getRegionForCoordinates } from './regions';
 
@@ -48,6 +49,7 @@ function rowToEarthquake(r: EarthquakeRow): Earthquake {
     significance: r.significance ?? 0,
     url: r.url ?? '',
     region: r.region ?? getRegionForCoordinates(r.latitude, r.longitude),
+    landmark: findLandmark(r.latitude, r.longitude),
   };
 }
 

@@ -77,6 +77,7 @@ export function useHistoricalEarthquakes({
           depth: number;
           felt: number | null;
           feltHere?: number;
+          landmark?: string | null;
           significance: number;
           url: string;
         }>;
@@ -103,6 +104,7 @@ export function useHistoricalEarthquakes({
           depth: number;
           felt: number | null;
           feltHere?: number;
+          landmark?: string | null;
           significance: number;
           url: string;
         }) => combineFelt({
