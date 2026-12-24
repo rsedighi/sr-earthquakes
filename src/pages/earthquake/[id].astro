@@ -126,7 +126,7 @@ const weekQuakes = Date.now() - earthquake.timestamp < 7 * 86_400_000
         <h1 class="text-balance text-[2.6rem] font-bold leading-[1.05] tracking-tight sm:text-6xl">
           {famousName
             ? <>Magnitude <span class="tabular-nums" style={`color: ${magnitudeColor}`}>{earthquake.magnitude.toFixed(1)}</span>: the {famousName}</>
-            : <>{earthquake.magnitude >= 8 && earthquake.magnitude < 9 ? 'An' : 'A'} <span class="tabular-nums" style={`color: ${magnitudeColor}`}>{earthquake.magnitude.toFixed(1)}</span> earthquake {nearCity ? `near ${nearCity}` : <UnitValue {...spokenPlace} />}</>}
+            : <>{earthquake.magnitude >= 8 && earthquake.magnitude < 9 ? 'An' : 'A'}{' '}<span class="tabular-nums" style={`color: ${magnitudeColor}`}>{earthquake.magnitude.toFixed(1)}</span> earthquake {nearCity ? `near ${nearCity}` : <UnitValue {...spokenPlace} />}</>}
         </h1>
         <p class="mt-5 max-w-[60ch] text-lg leading-relaxed text-neutral-200 sm:text-xl">
           It struck {spokenDate} at {spokenTime}{nearCity && <>, <UnitValue {...spokenPlace} /></>}. {magnitudeMeaning(earthquake.magnitude)}
