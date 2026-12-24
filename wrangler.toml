@@ -85,6 +85,13 @@ crons = ["*/1 * * * *"]
 binding = "ANALYTICS"
 dataset = "earthquake_events"
 
+# ── Spam damping for comments, felt reports and forum posts ───────────────────
+# Per IP. Generous because phones on one carrier can share an address.
+[[ratelimits]]
+name = "POST_LIMITER"
+namespace_id = "1003"
+simple = { limit = 20, period = 60 }
+
 # ── Deployment version (cache keys, telemetry release tagging) ───────────────
 [version_metadata]
 binding = "CF_VERSION_METADATA"
@@ -140,6 +147,11 @@ bucket_name = "earthquake-historical"
 [[env.preview.analytics_engine_datasets]]
 binding = "ANALYTICS"
 dataset = "earthquake_events_preview"
+
+[[env.preview.ratelimits]]
+name = "POST_LIMITER"
+namespace_id = "1002"
+simple = { limit = 20, period = 60 }
 
 [env.preview.version_metadata]
 binding = "CF_VERSION_METADATA"

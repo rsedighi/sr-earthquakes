@@ -8,6 +8,7 @@ interface __BaseEnv_Env {
 	HISTORICAL_R2: R2Bucket;
 	DB: D1Database;
 	ANALYTICS: AnalyticsEngineDataset;
+	POST_LIMITER: RateLimit;
 	CF_VERSION_METADATA: WorkerVersionMetadata;
 	ASSETS: Fetcher;
 	PREVIEW_MODE?: "1";
@@ -26,6 +27,7 @@ declare namespace Cloudflare {
 		HISTORICAL_R2: R2Bucket;
 		DB: D1Database;
 		ANALYTICS: AnalyticsEngineDataset;
+		POST_LIMITER: RateLimit;
 		CF_VERSION_METADATA: WorkerVersionMetadata;
 		ASSETS: Fetcher;
 		PREVIEW_MODE: "1";

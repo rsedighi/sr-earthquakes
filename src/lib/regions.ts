@@ -390,7 +390,7 @@ export function isInBayArea(lat: number, lon: number): boolean {
 }
 
 // Calculate distance between two points using Haversine formula (returns km)
-function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+export function kmBetween(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371; // Earth's radius in km
   const dLat = (lat2 - lat1) * Math.PI / 180;
   const dLon = (lon2 - lon1) * Math.PI / 180;
@@ -420,7 +420,7 @@ export function getNearestCity(lat: number, lon: number): {
   let minDistance = Infinity;
   
   for (const city of cities) {
-    const distance = haversineDistance(lat, lon, city.lat, city.lon);
+    const distance = kmBetween(lat, lon, city.lat, city.lon);
     if (distance < minDistance) {
       minDistance = distance;
       nearest = city;

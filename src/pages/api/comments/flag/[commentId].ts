@@ -1,0 +1,17 @@
+import type { APIRoute } from 'astro';
+import { clientIp, hashText, rateLimited } from '@/lib/abuse';
+import { flagComment } from '@/lib/d1';
+
+// POST /api/comments/flag/:commentId — report a comment; it is hidden once enough people do.
+export const POST: APIRoute = async ({ request, locals, params }) => {
+  const { env } = locals.runtime;
+  const { commentId } = params;
+  if (!commentId) return Response.json({ error: 'commentId is required' }, { status: 400 });
+
+  const limited = await rateLimited(env, request);
+  if (limited) return limited;
+
+  // Hash with the comment id so flags can't be linked across comments.
+  await flagComment(env.DB, commentId, await hashText(`${commentId}:${clientIp(request)}`));
+  return Response.json({ success: true });
+};

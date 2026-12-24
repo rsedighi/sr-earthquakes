@@ -45,6 +45,7 @@ export const OPERATIONAL_EVENTS = [
   'history_archive_loaded',
   'history_archive_failed',
   'alert_subscribe_failed',
+  'felt_report_failed',
 ] as const;
 
 export type ProductEvent = (typeof PRODUCT_EVENTS)[number];

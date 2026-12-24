@@ -1,14 +1,17 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { BayTremorCommunity } from '@/components/bay-tremor-community';
+import { CommunityPage } from '@/components/community/community-page';
+import { getCommunityOverview } from '@/lib/community';
+
+const overview = await getCommunityOverview(Astro.locals.runtime.env.DB, Astro.url.searchParams.get('quake'));
 ---
 
 <BaseLayout
-  title="Bay Tremor Community - Bay Area Earthquake Discussions"
-  description="Share your earthquake experiences, discuss seismic activity, and connect with Bay Area neighbors. Join the Bay Tremor community!"
+  title="Did You Feel That? Bay Area Earthquake Reports | Bay Tremor"
+  description="Felt shaking in the Bay Area? See who else felt it, where, and how strong it was, and add your own report."
   canonical="https://baytremor.com/community"
 >
-  <div class="pb-20 md:pb-0">
-    <BayTremorCommunity client:only="react" />
-  </div>
+  <main class="pb-20 md:pb-0">
+    <CommunityPage client:load initial={overview} />
+  </main>
 </BaseLayout>

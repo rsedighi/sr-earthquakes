@@ -1,9 +1,12 @@
 import type { APIRoute } from 'astro';
+import { rateLimited } from '@/lib/abuse';
 import { createForumPost, getForumThread } from '@/lib/d1';
 
 // POST /api/forum/threads/:threadId/reply
 export const POST: APIRoute = async ({ request, locals, params }) => {
   const { env } = locals.runtime;
+  const limited = await rateLimited(env, request);
+  if (limited) return limited;
   const { threadId } = params;
 
   if (!threadId) {

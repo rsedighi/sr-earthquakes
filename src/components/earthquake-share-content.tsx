@@ -529,21 +529,21 @@ export function EarthquakeShareContent({ earthquake }: EarthquakeShareContentPro
             earthquakePlace={earthquake.place}
           />
           
-          {/* Forum Discussion Link */}
+          {/* All reports link */}
           <div className="mt-4 p-4 bg-purple-500/10 rounded-xl border border-purple-500/20">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <MessageSquare className="w-5 h-5 text-purple-400" />
                 <div>
-                  <p className="text-sm font-medium text-white">Join the Forum Discussion</p>
-                  <p className="text-xs text-neutral-400">Extended discussion with the community</p>
+                  <p className="text-sm font-medium text-white">See what others felt</p>
+                  <p className="text-xs text-neutral-400">Reports from around the Bay Area</p>
                 </div>
               </div>
               <Link prefetch={false}
-                href={`/?tab=community`}
+                href={`/community?quake=${earthquake.id}`}
                 className="flex items-center gap-2 px-4 py-2 bg-purple-500/20 text-purple-300 rounded-lg hover:bg-purple-500/30 transition-colors text-sm font-medium"
               >
-                Open Forum
+                Open reports
                 <ChevronRight className="w-4 h-4" />
               </Link>
             </div>
