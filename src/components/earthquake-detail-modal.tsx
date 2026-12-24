@@ -276,13 +276,13 @@ export function EarthquakeDetailModal({
   
   return (
     <div 
-      className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/95 backdrop-blur-md animate-fade-in overscroll-contain"
+      className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/60 backdrop-blur-[2px] animate-fade-in overscroll-contain"
       onClick={handleBackdropClick}
       style={{ WebkitOverflowScrolling: 'touch' }}
     >
       <div 
         ref={modalRef}
-        className="w-full max-w-4xl m-4 my-8 relative"
+        className="w-full max-w-4xl m-4 my-8 relative bg-neutral-900 rounded-2xl shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header - Datadog Style Breadcrumb */}
