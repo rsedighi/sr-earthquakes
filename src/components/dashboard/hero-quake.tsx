@@ -13,6 +13,7 @@ import type { Earthquake } from '@/lib/types';
 import { getLocationContext } from '@/lib/regions';
 import { getMagnitudeColor, getMagnitudeLabel } from '@/lib/analysis';
 import { useUnits } from '@/lib/unit-context';
+import { formatPlaceDistance } from '@/lib/units';
 import type { ExperienceMode, MyCityData, MyCityStatsData } from './types';
 
 export function HeroQuake({
@@ -122,7 +123,7 @@ export function HeroQuake({
               {locationContext?.formattedLocation || notableQuake.place?.split(',')[0] || 'Bay Area'}
             </h2>
             <p className="text-xs sm:text-sm text-neutral-500 truncate">
-              {getMagnitudeLabel(notableQuake.magnitude)} earthquake • {notableQuake.place}
+              {getMagnitudeLabel(notableQuake.magnitude)} earthquake • {formatPlaceDistance(notableQuake.place, unitSystem)}
             </p>
           </div>
           

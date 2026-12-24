@@ -9,17 +9,20 @@ import { getMagnitudeColor, getMagnitudeLabel } from '@/lib/analysis';
 import { formatDepthDeep, formatDistance } from '@/lib/units';
 import { useUnits } from '@/lib/unit-context';
 import { earthquakePagePath } from '@/lib/share-copy';
+import { onPlainClick } from '@/hooks/use-earthquake-popup';
 import { getDistanceKmLocal } from './utils';
 
 export function CompactEarthquakeRow({ 
   earthquake, 
   isNew,
   isSelected,
+  onClick,
   userLocation,
 }: { 
   earthquake: Earthquake; 
   isNew?: boolean;
   isSelected?: boolean;
+  onClick: () => void;
   userLocation?: { lat: number; lon: number } | null;
 }) {
   const { unitSystem } = useUnits();
@@ -61,6 +64,7 @@ export function CompactEarthquakeRow({
   return (
     <a
       href={earthquakePagePath(earthquake.id)}
+      onClick={onPlainClick(onClick)}
       aria-label={`M${formattedMag} earthquake ${locationLabel}`}
       className={`w-full flex items-center gap-3 px-3 py-2.5 text-left no-underline text-inherit transition-all relative
         ${isVeryRecent ? 'bg-green-500/10 animate-pulse-subtle' : isNew ? 'bg-white/[0.06]' : 'hover:bg-white/[0.03]'}

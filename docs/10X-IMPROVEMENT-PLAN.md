@@ -1099,8 +1099,11 @@ Also fixed while getting `astro check` to zero errors (verify after deploy):
 - `getNearestCity` reversed compass directions twice ("NW of Livermore" for a quake
   USGS places SE of Livermore); affected every `formattedLocation` in the UI.
 - Recent Quakes and Felt By Community list items opened a modal and left the
-  address bar on `/`. Those rows and cards now use real `/earthquake/[id]` links
-  so the URL is shareable. Map pins still use the in-map popup.
+  address bar on `/`. Rows and cards are now real `/earthquake/[id]` links; a plain
+  click still opens the modal but puts that URL in the address bar, and closing it
+  (X, outside click, Esc, Back) returns to the page underneath. Map pins still use
+  the in-map popup.
+- `/earthquake/[id]` showed fixed units regardless of the miles/km preference.
 
 ---
 

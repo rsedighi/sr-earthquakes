@@ -6,7 +6,7 @@ import type { Earthquake } from '@/lib/types';
 import { getMagnitudeColor } from '@/lib/analysis';
 import { format } from 'date-fns';
 import { Loader2 } from 'lucide-react';
-import { formatDepth, formatDistance } from '@/lib/units';
+import { formatDepth, formatDistance, formatPlaceDistance } from '@/lib/units';
 import { useUnits } from '@/lib/unit-context';
 import { getLocationContext } from '@/lib/regions';
 import { getDistanceKm } from './address-search';
@@ -148,9 +148,9 @@ export function EarthquakeDetailMap({
                   </div>
                 </div>
               </div>
-              <div className="text-sm text-neutral-200 mb-2">{earthquake.place}</div>
+              <div className="text-sm text-neutral-200 mb-2">{formatPlaceDistance(earthquake.place, unitSystem)}</div>
               <div className="text-xs text-neutral-400 space-y-1">
-                <div>Depth: {formatDepth(earthquake.depth)}</div>
+                <div>Depth: {formatDepth(earthquake.depth, unitSystem)}</div>
                 <div>Lat: {earthquake.latitude.toFixed(4)}°</div>
                 <div>Lon: {earthquake.longitude.toFixed(4)}°</div>
               </div>
@@ -160,7 +160,7 @@ export function EarthquakeDetailMap({
               <div className="font-bold" style={{ color: getMagnitudeColor(popupQuake.magnitude) }}>
                 M{popupQuake.magnitude.toFixed(1)}
               </div>
-              <div className="text-neutral-300">{getLocationContext(popupQuake.latitude, popupQuake.longitude, unitSystem).formattedLocation || popupQuake.place}</div>
+              <div className="text-neutral-300">{getLocationContext(popupQuake.latitude, popupQuake.longitude, unitSystem).formattedLocation || formatPlaceDistance(popupQuake.place, unitSystem)}</div>
               <div className="text-xs text-neutral-500">
                 {format(popupQuake.time, 'MMM d, yyyy')}
               </div>
@@ -182,7 +182,7 @@ export function EarthquakeDetailMap({
       {/* Depth indicator */}
       <div className="absolute bottom-14 left-3 bg-black/80 backdrop-blur-sm rounded-lg px-3 py-2 z-10">
         <div className="text-xs text-neutral-400">
-          Depth: <span className="text-white font-medium">{formatDepth(earthquake.depth)}</span>
+          Depth: <span className="text-white font-medium">{formatDepth(earthquake.depth, unitSystem)}</span>
         </div>
       </div>
 
