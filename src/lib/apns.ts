@@ -16,36 +16,26 @@ function b64urlStr(str: string): string {
   return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 }
 
-async function importAPNsKey(apnsKeySecret: string): Promise<CryptoKey> {
-  // APNS_KEY may be stored as:
-  //   (a) base64-encoded PEM file content (most common in CF Secrets)
-  //   (b) raw PEM string with headers
-  let b64Der: string;
+/** The key's bytes from a .p8 file, pasted as is, base64-encoded, or with quotes or escaped line breaks. */
+function decodeAPNsKey(secret: string): ArrayBuffer {
+  const clean = (text: string) => text.replace(/\\[nr]/g, '\n').replace(/["']/g, '').trim();
+  const body = (text: string) =>
+    text.replace(/-----[^-]*-----/g, '').replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '');
+  let text = clean(secret);
   try {
-    const decoded = atob(apnsKeySecret.replace(/\s/g, ''));
-    if (decoded.includes('-----BEGIN PRIVATE KEY-----')) {
-      b64Der = decoded
-        .replace(/-----BEGIN PRIVATE KEY-----/g, '')
-        .replace(/-----END PRIVATE KEY-----/g, '')
-        .replace(/[\n\r\s]/g, '');
-    } else {
-      b64Der = apnsKeySecret.replace(/\s/g, '');
-    }
+    const decoded = text.includes('-----') ? '' : atob(body(text));
+    if (decoded.includes('-----BEGIN')) text = clean(decoded);
+  } catch { /* reported below */ }
+  try {
+    return Uint8Array.from(atob(body(text)), (c) => c.charCodeAt(0)).buffer;
   } catch {
-    b64Der = apnsKeySecret
-      .replace(/-----BEGIN PRIVATE KEY-----/g, '')
-      .replace(/-----END PRIVATE KEY-----/g, '')
-      .replace(/[\n\r\s]/g, '');
+    // Describes the secret without revealing it.
+    throw new Error(`APNS_KEY is not a .p8 key (${secret.length} characters, PEM header: ${text.includes('-----BEGIN')})`);
   }
+}
 
-  const der = Uint8Array.from(atob(b64Der), (c) => c.charCodeAt(0));
-  return crypto.subtle.importKey(
-    'pkcs8',
-    der.buffer,
-    { name: 'ECDSA', namedCurve: 'P-256' },
-    false,
-    ['sign'],
-  );
+async function importAPNsKey(secret: string): Promise<CryptoKey> {
+  return crypto.subtle.importKey('pkcs8', decodeAPNsKey(secret), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
 }
 
 async function makeAPNsJWT(keyId: string, teamId: string, apnsKey: string): Promise<string> {
@@ -154,8 +144,13 @@ export async function sendAPNs(
   if (!isAPNsConfigured(env)) return { outcome: 'failed', status: 0, reason: 'APNs is off or not configured' };
 
   const host = device.environment === 'sandbox' ? 'api.sandbox.push.apple.com' : 'api.push.apple.com';
+  let jwt: string;
   try {
-    const jwt = await providerToken(env.APNS_KEY_ID!, env.APNS_TEAM_ID!, env.APNS_KEY!);
+    jwt = await providerToken(env.APNS_KEY_ID!, env.APNS_TEAM_ID!, env.APNS_KEY!);
+  } catch (err) {
+    return { outcome: 'failed', status: 0, reason: `Could not sign: ${err instanceof Error ? err.message : 'bad key'}` };
+  }
+  try {
     const res = await fetch(`https://${host}/3/device/${device.token}`, {
       method: 'POST',
       headers: {
