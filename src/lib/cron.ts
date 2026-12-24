@@ -6,7 +6,7 @@
  *   2. Diff all_hour against the KV-cached version to find newly added quakes.
  *   3. Write every feed back to KV (refreshes TTL).
  *   4. If new Bay Area quakes were found, POST to EarthquakeRoom DO → fans out to WebSocket clients.
- *   5. Enqueue M3.0+ quakes to NOTIFICATION_QUEUE for APNs dispatch.
+ *   5. Enqueue Bay Area M2.5+ quakes to NOTIFICATION_QUEUE for iPhone and browser alerts.
  */
 import { getEarthquakeFeed, setEarthquakeFeed } from './kv';
 import type { USGSResponse, USGSFeature } from './types';

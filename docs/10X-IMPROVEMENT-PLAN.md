@@ -821,7 +821,8 @@ Phase 3 exit checklist:
 - [x] Choose browser push, email, or both for the first release (browser push first).
 - [~] Ask for browser notification permission only after user intent (button in the sheet).
 - [~] Support radius and minimum-magnitude thresholds.
-- [~] Deduplicate alerts by earthquake ID and subscription (`push_deliveries`).
+- [~] Deduplicate alerts by earthquake ID and subscription (`push_deliveries`), browser and iPhone.
+- [~] iPhone app alerts: server side built and tested locally; not yet delivered to a real phone.
 - [ ] Respect quiet hours where appropriate.
 - [~] Provide unsubscribe/disable controls (Turn off in the sheet).
 - [~] Record delivered/failed/expired states (`alert_delivery` rows in Analytics Engine).
@@ -838,8 +839,12 @@ Implementation notes:
   legacy `aesgcm`. Uses `@block65/webcrypto-web-push`.
 - VAPID public key is `VAPID_PUBLIC_KEY` in `wrangler.toml`; the private key
   is the `VAPID_PRIVATE_JWK` secret. Rotating keys invalidates all subscriptions.
-- The cron enqueues Bay Area M2.5+ quakes; APNs still applies its M3.0 floor
-  and sends only on the first queue attempt.
+- The cron enqueues Bay Area M2.5+ quakes; each subscriber's own threshold applies.
+- iPhone app alerts: `src/lib/device-alerts.ts`, `/api/devices/register` and `/unregister`,
+  D1 table `devices` (migration 0005, apply it before deploying). City only. Shares
+  `push_deliveries`, so queue retries never repeat an alert.
+- Xcode builds register as `sandbox`, TestFlight and App Store builds as `production`.
+- M4.0+ iPhone alerts are time-sensitive. Critical alerts need an entitlement from Apple.
 - `/api/alerts` accepts only FCM, Mozilla, Windows, and Apple push endpoints (SSRF guard).
 
 Acceptance criteria:

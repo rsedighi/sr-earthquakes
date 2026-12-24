@@ -70,6 +70,12 @@ queue = "earthquake-notifications"
 queue = "earthquake-notifications"
 max_batch_size = 50
 
+# ── iPhone alert registration: 10 a minute per IP address ─────────────────────
+[[ratelimits]]
+name = "DEVICE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
+
 # ── Sprint 4: Cron Trigger (USGS polling every 60s) ──────────────────────────
 [triggers]
 crons = ["*/1 * * * *"]

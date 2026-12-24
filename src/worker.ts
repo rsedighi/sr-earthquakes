@@ -10,8 +10,7 @@ import { handleScheduled } from './lib/cron';
 import { BASEMAP_TILE_PATH, handleBasemapTile } from './lib/basemap';
 import { runMonitors } from './lib/monitor';
 import { dispatchWebPushAlerts } from './lib/push';
-import { sendAPNs, distanceMiles } from './lib/apns';
-import { getDevicesForNotification, unregisterDevice } from './lib/d1';
+import { dispatchDeviceAlerts } from './lib/device-alerts';
 import type { NotificationPayload } from './lib/apns';
 import { isPreviewMode } from './lib/preview';
 
@@ -31,11 +30,11 @@ async function scheduled(_event: unknown, env: any, ctx: ExecutionContext): Prom
 
 // ── Queue consumer (APNs + browser push dispatch) ─────────────────────────────
 
-const APNS_MIN_MAGNITUDE = 3.0;
 const MAX_PUSH_ATTEMPTS = 3;
+const RETRY_DELAY_SECONDS = 30;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function queue(batch: { messages: Array<{ body: unknown; attempts: number; ack(): void; retry(): void }> }, env: any): Promise<void> {
+async function queue(batch: { messages: Array<{ body: unknown; attempts: number; ack(): void; retry(options?: { delaySeconds?: number }): void }> }, env: any): Promise<void> {
   if (isPreviewMode(env) || !env.NOTIFICATION_QUEUE) {
     for (const msg of batch.messages) msg.ack();
     return;
@@ -45,41 +44,12 @@ async function queue(batch: { messages: Array<{ body: unknown; attempts: number;
   for (const msg of batch.messages) {
     const data = msg.body as NotificationPayload;
     try {
-      // Web push is de-duplicated per subscription in D1, so retries are safe.
-      const push = await dispatchWebPushAlerts(env, data);
-
-      // APNs has no delivery dedupe: only send on the first attempt.
-      if (msg.attempts > 1 || data.magnitude < APNS_MIN_MAGNITUDE) {
-        if (push.failed > 0 && msg.attempts < MAX_PUSH_ATTEMPTS) msg.retry();
-        else msg.ack();
-        continue;
-      }
-
-      const devices = await getDevicesForNotification(env.DB, data.magnitude);
-      const sends = devices
-        .filter((d) => {
-          if (d.lat !== null && d.lon !== null) {
-            const dist = distanceMiles(d.lat, d.lon, data.latitude, data.longitude);
-            return dist <= d.radiusMiles;
-          }
-          return true;
-        })
-        .map(async (d) => {
-          const distance =
-            d.lat !== null && d.lon !== null
-              ? distanceMiles(d.lat, d.lon, data.latitude, data.longitude)
-              : undefined;
-          const result = await sendAPNs(
-            d.token,
-            { ...data, distance, cityName: d.city ?? undefined },
-            env,
-          );
-          if (result.invalidToken) {
-            await unregisterDevice(env.DB, d.token).catch(() => {});
-          }
-        });
-      await Promise.allSettled(sends);
-      if (push.failed > 0 && msg.attempts < MAX_PUSH_ATTEMPTS) msg.retry();
+      // Both are de-duplicated per subscriber in D1, so retries never repeat an alert.
+      const [web, devices] = await Promise.all([
+        dispatchWebPushAlerts(env, data),
+        dispatchDeviceAlerts(env, data),
+      ]);
+      if (web.failed + devices.failed > 0 && msg.attempts < MAX_PUSH_ATTEMPTS) msg.retry({ delaySeconds: RETRY_DELAY_SECONDS });
       else msg.ack();
     } catch (err) {
       console.error('[queue] notification dispatch error:', err);

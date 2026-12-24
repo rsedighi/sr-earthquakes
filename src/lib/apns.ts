@@ -96,70 +96,102 @@ export interface NotificationPayload {
   latitude: number;
   longitude: number;
   depth: number;
-  distance?: number;
-  cityName?: string;
 }
 
+/** Xcode builds get sandbox tokens; TestFlight and App Store builds get production ones. */
+export type APNsEnvironment = 'production' | 'sandbox';
+
+export interface APNsAlert {
+  title: string;
+  body: string;
+  /** Replaces an earlier notification with the same id. At most 64 bytes. */
+  collapseId: string;
+  timeSensitive?: boolean;
+  /** Sent whole, so the app can open it without a network. */
+  quake?: NotificationPayload;
+}
+
+/**
+ * sent: Apple accepted it. gone: the token will never work again.
+ * retry: worth another attempt. failed: our request or credentials are wrong.
+ */
 export interface APNsResult {
-  success: boolean;
-  error?: string;
-  invalidToken?: boolean;
+  outcome: 'sent' | 'gone' | 'retry' | 'failed';
+  status: number;
+  reason: string;
+}
+
+const EXPIRATION_SECONDS = 6 * 60 * 60;
+const TOKEN_LIFETIME_MS = 40 * 60 * 1000;
+
+// Apple rejects provider tokens older than an hour, and throttles senders that
+// make a new one more than every 20 minutes, so one is shared per isolate.
+let cachedToken: { key: string; value: Promise<string>; createdAt: number } | null = null;
+
+function providerToken(keyId: string, teamId: string, apnsKey: string): Promise<string> {
+  const key = `${keyId}:${teamId}`;
+  if (!cachedToken || cachedToken.key !== key || Date.now() - cachedToken.createdAt > TOKEN_LIFETIME_MS) {
+    const value = makeAPNsJWT(keyId, teamId, apnsKey);
+    cachedToken = { key, value, createdAt: Date.now() };
+    value.catch(() => { cachedToken = null; });
+  }
+  return cachedToken.value;
+}
+
+export function isAPNsConfigured(env: APNsEnv): boolean {
+  return env.PREVIEW_MODE !== '1' && Boolean(env.APNS_KEY && env.APNS_KEY_ID && env.APNS_TEAM_ID);
+}
+
+function quakeData({ earthquakeId, magnitude, place, time, latitude, longitude, depth }: NotificationPayload) {
+  return { id: earthquakeId, magnitude, place, time, latitude, longitude, depth };
 }
 
 export async function sendAPNs(
-  deviceToken: string,
-  n: NotificationPayload,
   env: APNsEnv,
-  production = true,
+  device: { token: string; environment: APNsEnvironment },
+  alert: APNsAlert,
 ): Promise<APNsResult> {
-  if (env.PREVIEW_MODE === '1') {
-    return { success: false, error: 'APNs disabled in preview mode' };
+  if (!isAPNsConfigured(env)) return { outcome: 'failed', status: 0, reason: 'APNs is off or not configured' };
+
+  const host = device.environment === 'sandbox' ? 'api.sandbox.push.apple.com' : 'api.push.apple.com';
+  try {
+    const jwt = await providerToken(env.APNS_KEY_ID!, env.APNS_TEAM_ID!, env.APNS_KEY!);
+    const res = await fetch(`https://${host}/3/device/${device.token}`, {
+      method: 'POST',
+      headers: {
+        authorization:      `bearer ${jwt}`,
+        'apns-topic':       env.APNS_BUNDLE_ID ?? 'com.baytremor.app',
+        'apns-push-type':   'alert',
+        'apns-priority':    '10',
+        'apns-expiration':  String(Math.floor(Date.now() / 1000) + EXPIRATION_SECONDS),
+        'apns-collapse-id': alert.collapseId.slice(0, 64),
+        'content-type':     'application/json',
+      },
+      body: JSON.stringify({
+        aps: {
+          alert: { title: alert.title, body: alert.body },
+          sound: 'default',
+          'thread-id': 'earthquakes',
+          // "critical" needs an entitlement Apple grants case by case.
+          'interruption-level': alert.timeSensitive ? 'time-sensitive' : 'active',
+        },
+        ...(alert.quake ? { quake: quakeData(alert.quake) } : {}),
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const text = await res.text().catch(() => '');
+    if (res.status === 200) return { outcome: 'sent', status: 200, reason: '' };
+
+    let reason = text.slice(0, 100);
+    try { reason = (JSON.parse(text) as { reason?: string }).reason ?? reason; } catch { /* keep the text */ }
+    // An expired token is replaced on the next attempt.
+    if (reason === 'ExpiredProviderToken') cachedToken = null;
+    const outcome =
+      res.status === 410 || reason === 'BadDeviceToken' ? 'gone'
+      : res.status === 429 || res.status >= 500 || reason === 'ExpiredProviderToken' ? 'retry'
+      : 'failed';
+    return { outcome, status: res.status, reason };
+  } catch (err) {
+    return { outcome: 'retry', status: 0, reason: err instanceof Error ? err.message : 'network error' };
   }
-  if (!env.APNS_KEY || !env.APNS_KEY_ID || !env.APNS_TEAM_ID) {
-    return { success: false, error: 'APNs env vars not configured' };
-  }
-
-  const bundleId = env.APNS_BUNDLE_ID ?? 'com.baytremor.app';
-  const isMajor  = n.magnitude >= 5.0;
-  const isStrong = n.magnitude >= 4.0;
-
-  const title = isMajor ? '⚠️ MAJOR EARTHQUAKE' : isStrong ? '🔴 Strong Earthquake' : '🟡 Earthquake Alert';
-  let body = `M${n.magnitude.toFixed(1)} ${n.place}`;
-  if (n.distance !== undefined && n.cityName) body += ` • ${n.distance.toFixed(1)} mi from ${n.cityName}`;
-
-  const apnsPayload = {
-    aps: {
-      alert: { title, body },
-      sound: isMajor ? { critical: 1, name: 'default', volume: 1.0 } : 'default',
-      badge: 1,
-      'thread-id': 'earthquakes',
-      'interruption-level': isMajor ? 'critical' : isStrong ? 'time-sensitive' : 'active',
-      'relevance-score': Math.min(1.0, n.magnitude / 5.0),
-    },
-    earthquakeId: n.earthquakeId,
-    magnitude: n.magnitude,
-    latitude: n.latitude,
-    longitude: n.longitude,
-  };
-
-  const host  = production ? 'api.push.apple.com' : 'api.sandbox.push.apple.com';
-  const token = await makeAPNsJWT(env.APNS_KEY_ID, env.APNS_TEAM_ID, env.APNS_KEY);
-
-  const res = await fetch(`https://${host}/3/device/${deviceToken}`, {
-    method: 'POST',
-    headers: {
-      authorization:       `bearer ${token}`,
-      'apns-topic':        bundleId,
-      'apns-push-type':    'alert',
-      'apns-priority':     isMajor ? '10' : '5',
-      'apns-expiration':   '0',
-      'content-type':      'application/json',
-    },
-    body: JSON.stringify(apnsPayload),
-  });
-
-  if (res.status === 200)  return { success: true };
-  if (res.status === 410)  return { success: false, error: 'invalid_token', invalidToken: true };
-  const errText = await res.text().catch(() => '');
-  return { success: false, error: `APNs ${res.status}: ${errText}` };
 }

@@ -90,7 +90,7 @@ export async function purgeOldDeliveries(db: D1Database, olderThanMs = 30 * 24 *
   await db.prepare('DELETE FROM push_deliveries WHERE created_at < ?').bind(Date.now() - olderThanMs).run();
 }
 
-function trackDelivery(ae: AnalyticsEngineDataset | undefined, args: { status: string; city: string; endpoint: string; magnitude: number; httpStatus: number }): void {
+export function trackDelivery(ae: AnalyticsEngineDataset | undefined, args: { status: string; city: string; endpoint: string; magnitude: number; httpStatus: number }): void {
   if (!ae) return;
   let pushService = 'unknown';
   try { pushService = new URL(args.endpoint).hostname; } catch { /* keep unknown */ }
@@ -135,6 +135,14 @@ function formatPacificTime(timestamp: number): string {
   return new Date(timestamp).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
 }
 
+/** Wording shared by browser and iPhone alerts. */
+export function quakeAlertText(quake: NotificationPayload, distance: number, city: string): { title: string; body: string } {
+  return {
+    title: `M${quake.magnitude.toFixed(1)} earthquake · ${Math.max(1, Math.round(distance))} mi from ${city}`,
+    body: `${quake.place} · ${formatPacificTime(quake.time)}`,
+  };
+}
+
 export async function dispatchWebPushAlerts(env: PushEnv, quake: NotificationPayload): Promise<{ sent: number; failed: number; removed: number }> {
   const stats = { sent: 0, failed: 0, removed: 0 };
   if (!env.VAPID_PRIVATE_JWK || !env.VAPID_PUBLIC_KEY || typeof quake.magnitude !== 'number') return stats;
@@ -158,8 +166,7 @@ export async function dispatchWebPushAlerts(env: PushEnv, quake: NotificationPay
     let status = 0;
     try {
       status = await sendPush(env, sub, {
-        title: `M${quake.magnitude.toFixed(1)} earthquake · ${Math.max(1, Math.round(distance))} mi from ${sub.city}`,
-        body: `${quake.place} · ${formatPacificTime(quake.time)}`,
+        ...quakeAlertText(quake, distance, sub.city),
         url: `/earthquake/${encodeURIComponent(quake.earthquakeId)}?utm_source=push`,
         tag: `quake-${quake.earthquakeId}`,
       }, quake.magnitude >= 4 ? 'high' : 'normal');
