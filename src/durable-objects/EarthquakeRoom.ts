@@ -12,14 +12,7 @@ interface Env {
   EARTHQUAKE_ROOM: DurableObjectNamespace;
 }
 
-interface Session {
-  webSocket: WebSocket;
-  quit: boolean;
-}
-
 export class EarthquakeRoom extends DurableObject<Env> {
-  private sessions: Set<Session> = new Set();
-
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.ctx.setWebSocketAutoResponse(
@@ -44,19 +37,6 @@ export class EarthquakeRoom extends DurableObject<Env> {
     const [client, server] = Object.values(new WebSocketPair()) as [WebSocket, WebSocket];
     this.ctx.acceptWebSocket(server);
 
-    const session: Session = { webSocket: server, quit: false };
-    this.sessions.add(session);
-
-    server.addEventListener('close', () => {
-      session.quit = true;
-      this.sessions.delete(session);
-    });
-
-    server.addEventListener('error', () => {
-      session.quit = true;
-      this.sessions.delete(session);
-    });
-
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -65,25 +45,19 @@ export class EarthquakeRoom extends DurableObject<Env> {
   }
 
   async webSocketClose(ws: WebSocket): Promise<void> {
-    for (const session of this.sessions) {
-      if (session.webSocket === ws) {
-        session.quit = true;
-        this.sessions.delete(session);
-        break;
-      }
-    }
+    // Complete the close handshake so the client isn't left waiting.
+    ws.close();
   }
 
   broadcast(payload: unknown): void {
     const msg = JSON.stringify(payload);
-    for (const session of this.sessions) {
-      if (!session.quit) {
-        try {
-          session.webSocket.send(msg);
-        } catch {
-          session.quit = true;
-          this.sessions.delete(session);
-        }
+    // Ask the runtime for the sockets: they outlive this object when it hibernates,
+    // so a list kept in memory would be empty after an idle period.
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.send(msg);
+      } catch {
+        // Socket is already closing.
       }
     }
   }

@@ -39,6 +39,9 @@ interface UseRealtimeEarthquakesResult {
 
 const LIVE_FEED_MAX_AGE_MS = 2 * 60 * 1000;
 const CLOCK_SKEW_TOLERANCE_MS = 30 * 1000;
+// The feed is cached (browser, then KV), so it can trail a pushed quake by a
+// couple of minutes. Keep pushed quakes this long if the feed doesn't have them.
+const PUSHED_QUAKE_MAX_AGE_MS = 5 * 60 * 1000;
 
 function convertFeature(feature: USGSFeature): Earthquake {
   const [longitude = 0, latitude = 0, depth = 0] = feature.geometry?.coordinates ?? [0, 0, 0];
@@ -65,6 +68,19 @@ function convertFeature(feature: USGSFeature): Earthquake {
   };
 }
 
+type PushedQuakes = Map<string, { earthquake: Earthquake; receivedAt: number }>;
+
+/** Adds pushed quakes the list is missing, newest first. Forgets expired ones. */
+function withPushedQuakes(list: Earthquake[], pushed: PushedQuakes): Earthquake[] {
+  const known = new Set(list.map((quake) => quake.id));
+  const missing: Earthquake[] = [];
+  for (const [id, { earthquake, receivedAt }] of pushed) {
+    if (Date.now() - receivedAt > PUSHED_QUAKE_MAX_AGE_MS) pushed.delete(id);
+    else if (!known.has(id)) missing.push(earthquake);
+  }
+  return [...missing, ...list].sort((a, b) => b.timestamp - a.timestamp);
+}
+
 export function useRealtimeEarthquakes({
   feed = 'all_day',
   refreshInterval = 60_000,
@@ -81,6 +97,7 @@ export function useRealtimeEarthquakes({
   const hasInitialDataRef = useRef(Boolean(initialData));
   const hasValidFeedRef = useRef(Boolean(initialData && initialData.state !== 'unavailable'));
   const requestIdRef = useRef(0);
+  const pushedRef = useRef<PushedQuakes>(new Map());
   const wsRef = useRef<WebSocket | null>(null);
   const wsConnected = useRef(false);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -99,13 +116,12 @@ export function useRealtimeEarthquakes({
 
       const data = await res.json() as { features: USGSFeature[]; metadata?: { generated?: number } };
       if (!Array.isArray(data.features)) throw new Error('Invalid earthquake feed');
-      const converted = data.features.map(convertFeature);
+      const converted = withPushedQuakes(data.features.map(convertFeature), pushedRef.current);
       const candidateGeneratedAt = data.metadata?.generated;
       const generatedAt = typeof candidateGeneratedAt === 'number' && Number.isFinite(candidateGeneratedAt) && candidateGeneratedAt > 0 && candidateGeneratedAt <= Date.now() + CLOCK_SKEW_TOLERANCE_MS
         ? candidateGeneratedAt
         : null;
       const sourceAgeMs = generatedAt === null ? null : Math.max(0, Date.now() - generatedAt);
-      converted.sort((a, b) => b.timestamp - a.timestamp);
       if (requestId !== requestIdRef.current) return;
       earthquakesRef.current = converted;
       hasValidFeedRef.current = true;
@@ -170,8 +186,14 @@ export function useRealtimeEarthquakes({
         ws.onmessage = (event) => {
           try {
             const msg = JSON.parse(event.data as string);
-            if (msg?.type === 'new_earthquake') {
-              fetchData(true);
+            if (msg?.type === 'new_earthquake' && Array.isArray(msg.earthquakes)) {
+              // Show the pushed quakes directly: a refetch would usually be
+              // answered from the browser's 60s cache of the old feed.
+              for (const feature of msg.earthquakes as USGSFeature[]) {
+                pushedRef.current.set(feature.id, { earthquake: convertFeature(feature), receivedAt: Date.now() });
+              }
+              earthquakesRef.current = withPushedQuakes(earthquakesRef.current, pushedRef.current);
+              setEarthquakes(earthquakesRef.current);
             }
           } catch {
             // ignore malformed messages
@@ -208,7 +230,7 @@ export function useRealtimeEarthquakes({
       wsRef.current = null;
       wsConnected.current = false;
     };
-  }, [enabled, fetchData]);
+  }, [enabled]);
 
   // Fallback polling — fires even when WS is connected as a safety net
   useEffect(() => {

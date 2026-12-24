@@ -62,8 +62,13 @@ const geoMiddleware = defineMiddleware(async (context, next) => {
   return next();
 });
 
+// A WebSocket upgrade response is immutable: setting a header on it throws and
+// turns the upgrade into a 500.
+const isWebSocketUpgrade = (response: Response) => response.status === 101;
+
 const securityHeadersMiddleware = defineMiddleware(async (_context, next) => {
   const response = await next();
+  if (isWebSocketUpgrade(response)) return response;
 
   for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
     if (!response.headers.has(key)) {
@@ -103,6 +108,7 @@ const previewMiddleware = defineMiddleware(async (context, next) => {
   }
 
   const response = await next();
+  if (isWebSocketUpgrade(response)) return response;
   response.headers.set('X-Robots-Tag', PREVIEW_ROBOTS_TAG);
   return response;
 });
@@ -128,7 +134,7 @@ const cacheMiddleware = defineMiddleware(async (context, next) => {
   if (isPreviewMode(env, url.hostname)) {
     const r = await next();
     trackPageView(ae, { route: url.pathname, country, status: r.status, cacheHit: false, durationMs: Date.now() - start, traffic });
-    r.headers.set('Cache-Control', 'no-store');
+    if (!isWebSocketUpgrade(r)) r.headers.set('Cache-Control', 'no-store');
     return r;
   }
 

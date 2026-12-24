@@ -5,12 +5,12 @@
  *   1. Fetch all three USGS GeoJSON feeds in parallel.
  *   2. Diff all_hour against the KV-cached version to find newly added quakes.
  *   3. Write every feed back to KV (refreshes TTL).
- *   4. If new quakes were found, POST to EarthquakeRoom DO → fans out to WebSocket clients.
+ *   4. If new Bay Area quakes were found, POST to EarthquakeRoom DO → fans out to WebSocket clients.
  *   5. Enqueue M3.0+ quakes to NOTIFICATION_QUEUE for APNs dispatch.
  */
 import { getEarthquakeFeed, setEarthquakeFeed } from './kv';
 import type { USGSResponse, USGSFeature } from './types';
-import { featuresToInsertable, upsertEarthquakes } from './earthquakes-db';
+import { featuresToInsertable, isInBayArea, upsertEarthquakes } from './earthquakes-db';
 import { backfillRange } from './backfill';
 import { trackNewQuake } from './analytics';
 import { MIN_ENQUEUE_MAGNITUDE, purgeOldDeliveries } from './push';
@@ -145,20 +145,27 @@ export async function handleScheduled(env: CronEnv): Promise<void> {
     });
   }
 
-  // 4. Broadcast to EarthquakeRoom DO (fans out to connected WebSocket clients)
-  try {
-    const stub = env.EARTHQUAKE_ROOM.get(
-      env.EARTHQUAKE_ROOM.idFromName('global'),
-    );
-    await stub.fetch(
-      new Request('https://do-internal/broadcast', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'new_earthquake', earthquakes: newQuakes }),
-      }),
-    );
-  } catch (err) {
-    console.error('[cron] EarthquakeRoom broadcast failed:', err);
+  // 4. Broadcast to EarthquakeRoom DO (fans out to connected WebSocket clients).
+  // The feeds are worldwide; the site only shows the Bay Area.
+  const bayAreaQuakes = newQuakes.filter((f) => {
+    const [lon, lat] = f.geometry.coordinates;
+    return isInBayArea(lat, lon);
+  });
+  if (bayAreaQuakes.length > 0) {
+    try {
+      const stub = env.EARTHQUAKE_ROOM.get(
+        env.EARTHQUAKE_ROOM.idFromName('global'),
+      );
+      await stub.fetch(
+        new Request('https://do-internal/broadcast', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'new_earthquake', earthquakes: bayAreaQuakes }),
+        }),
+      );
+    } catch (err) {
+      console.error('[cron] EarthquakeRoom broadcast failed:', err);
+    }
   }
 
   // 5. Enqueue alert-worthy quakes for APNs + browser push (if queue is bound).
