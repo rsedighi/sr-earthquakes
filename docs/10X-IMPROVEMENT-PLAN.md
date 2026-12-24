@@ -1128,6 +1128,8 @@ Also fixed while getting `astro check` to zero errors (verify after deploy):
 - Two competing felt counts (USGS on lists, Bay Tremor in the pop-up) are now one: `combineFelt` adds
   them where data enters the UI, and APIs send `feltHere` beside the raw USGS `felt`. D1 never
   refreshed USGS counts after a quake was first saved; the cron now does.
+- `/earthquake/[id]` redrawn: map first, a spoken headline, reports, and depth drawn to scale
+  (`depth-drawing.astro`) in place of the stat boxes and stacked cards.
 - The pop-up's stats list gave way to a chart of the week's quakes with this one highlighted.
 - iPhones zoomed the page into any field under 16px (city search focuses itself) and stayed zoomed;
   fields are now 16px on touch devices.

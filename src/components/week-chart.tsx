@@ -14,7 +14,12 @@ const weekday = (t: number) =>
   new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short' }).format(t);
 
 /** This week's quakes by time and size, with one lit up. Nothing for older quakes or thin data. */
-export function WeekChart({ earthquake, all }: { earthquake: Earthquake; all: Earthquake[] }) {
+export function WeekChart({ earthquake, all, className = 'border-t border-white/10 px-5 py-5', headingClassName = 'text-lg font-semibold' }: {
+  earthquake: Earthquake;
+  all: Earthquake[];
+  className?: string;
+  headingClassName?: string;
+}) {
   const [now] = useState(() => Date.now());
   const frame = useRef<HTMLDivElement>(null);
   const [W, setW] = useState(340); // drawn at real size, so labels stay readable on phones
@@ -51,8 +56,8 @@ export function WeekChart({ earthquake, all }: { earthquake: Earthquake; all: Ea
   };
 
   return (
-    <section className="border-t border-white/10 px-5 py-5">
-      <h3 className="text-lg font-semibold">{rank}</h3>
+    <section className={className}>
+      <h3 className={headingClassName}>{rank}</h3>
       <p className="mt-0.5 text-sm tabular-nums text-neutral-300">
         {shown.id === earthquake.id ? 'This quake' : 'Another quake'}: M{shown.magnitude.toFixed(1)}, {clockTime(shown.timestamp, now)}
       </p>

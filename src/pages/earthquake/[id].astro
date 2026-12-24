@@ -3,13 +3,16 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import UnitValue from '@/components/unit-value.astro';
 import { MonitorAreaIsland } from '@/components/monitor-area-island';
 import { ShareEarthquake } from '@/components/share-earthquake';
-import { QuakeCommentsIsland, QuakeMapIsland } from '@/components/quake-page-islands';
+import DepthDrawing from '@/components/depth-drawing.astro';
+import { QuakeCommentsIsland, QuakeMapIsland, QuakeWeekIsland } from '@/components/quake-page-islands';
 import { fetchEarthquakeDetail } from '@/lib/usgs-detail';
 import { getFeltHere } from '@/lib/d1';
+import { loadHomepageSnapshot } from '@/lib/server-data';
+import { formatCoordinates, magnitudeMeaning, plainPlace } from '@/lib/quake-facts';
 import { earthquakeShareCopy } from '@/lib/share-copy';
 import { getMagnitudeColor, getMagnitudeLabel } from '@/lib/analysis';
 import { getRegionById, getLocationContext, BAY_AREA_LANDMARKS } from '@/lib/regions';
-import { formatDepth, formatDistance, formatPlaceDistance } from '@/lib/units';
+import { formatDepth, formatPlaceDistance } from '@/lib/units';
 import { distanceMiles } from '@/lib/apns';
 import { generateEarthquakeEventSchema, generateEarthquakeArticleSchema, generateBreadcrumbSchema } from '@/lib/seo';
 
@@ -71,12 +74,28 @@ const nearestCity = BAY_AREA_LANDMARKS
   .filter(c => c.miles <= 30)
   .sort((a, b) => a.miles - b.miles)[0]?.name ?? null;
 
-const depthCategory = earthquake.depth < 10 ? 'Very Shallow' : earthquake.depth < 30 ? 'Shallow' : earthquake.depth < 70 ? 'Intermediate' : 'Deep';
 const depth = { imperial: formatDepth(earthquake.depth, 'imperial'), metric: formatDepth(earthquake.depth, 'metric') };
 const place = { imperial: formatPlaceDistance(earthquake.place, 'imperial'), metric: formatPlaceDistance(earthquake.place, 'metric') };
 const pageUrl = `${baseUrl}/earthquake/${earthquake.id}`;
 const { title: shareTitle } = earthquakeShareCopy(earthquake);
 const usgsUrl = earthquake.url || `https://earthquake.usgs.gov/earthquakes/eventpage/${earthquake.id}`;
+
+// The headline says it the way people do; the exact spot goes in the sentence below.
+const nearCity = locationContext.isInBayArea && locationContext.distanceKm <= 8 ? locationContext.nearestCity : null;
+// USGS names historic quakes outright, e.g. "The 1989 Loma Prieta, California Earthquake".
+const famousName = /earthquake$/i.test(earthquake.place.trim())
+  ? earthquake.place.trim().replace(/^the /i, '').replace(/, California/i, '').replace(/earthquake$/i, 'earthquake')
+  : null;
+const spoken = (text: string) => plainPlace(text.replace(/, (CA|California)$/, ''));
+const spokenPlace = { imperial: spoken(place.imperial), metric: spoken(place.metric) };
+const isThisYear = earthquake.time.getFullYear() === new Date().getFullYear();
+const spokenDate = earthquake.time.toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'long', month: 'long', day: 'numeric', ...(isThisYear ? {} : { year: 'numeric' }) });
+const spokenTime = earthquake.time.toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' });
+
+// This week's quakes, for the map and the chart. Older quakes have no week to compare with.
+const weekQuakes = Date.now() - earthquake.timestamp < 7 * 86_400_000
+  ? (await loadHomepageSnapshot(Astro.locals.runtime.env.EARTHQUAKE_KV)).earthquakes
+  : [];
 ---
 
 <BaseLayout
@@ -89,206 +108,87 @@ const usgsUrl = earthquake.url || `https://earthquake.usgs.gov/earthquakes/event
   schema={[eventSchema, articleSchema, breadcrumbSchema]}
 >
   <div class="min-h-screen bg-[#0a0a0a] text-white pb-20 md:pb-0">
-    <!-- Sticky Header -->
-    <header class="sticky top-0 z-50 bg-[#0a0a0a]/90 backdrop-blur-xl border-b border-white/10">
-      <div class="max-w-4xl mx-auto px-4 py-4">
-        <div class="flex items-center justify-between">
-          <a href="/" class="flex items-center gap-3 text-neutral-400 hover:text-white transition-colors group">
-            <svg class="w-5 h-5 transition-transform group-hover:-translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
-            <span class="font-medium">Bay Area Quake Tracker</span>
-          </a>
-          <div class="flex items-center gap-2 px-3 py-1.5 bg-white/10 rounded-full border border-white/20">
-            <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
-            <span class="text-white text-sm font-medium">Live</span>
-          </div>
-        </div>
-      </div>
-    </header>
+    <!-- The place comes first: the map is the top of the page. -->
+    <div class="border-b border-white/10">
+      <QuakeMapIsland client:load earthquake={{ ...earthquake, url: usgsUrl }} nearby={weekQuakes} className="h-[42vh] min-h-[260px] max-h-[480px]" />
+    </div>
 
-    <main class="px-4 py-8 max-w-4xl mx-auto">
-      <!-- Breadcrumb -->
-      <nav class="mb-6" aria-label="Breadcrumb">
-        <ol class="flex items-center gap-2 text-sm text-neutral-400 flex-wrap">
-          <li><a href="/" class="hover:text-white transition-colors">Home</a></li>
-          <li>/</li>
-          {region && (
-            <>
-              <li><a href={`/region/${region.id}`} class="hover:text-white transition-colors">{region.name.split(' / ')[0]}</a></li>
-              <li>/</li>
-            </>
-          )}
-          <li class="text-white truncate max-w-[200px]">M{earthquake.magnitude.toFixed(1)} <UnitValue imperial={place.imperial.split(',')[0]} metric={place.metric.split(',')[0]} /></li>
+    <main class="mx-auto max-w-6xl px-5 pb-12 pt-6 sm:px-8 sm:pt-8">
+      <nav class="text-sm text-neutral-400" aria-label="Breadcrumb">
+        <ol class="flex flex-wrap items-center gap-2">
+          <li><a href="/" class="hover:text-white">All quakes</a></li>
+          {region && <li aria-hidden="true">/</li>}
+          {region && <li><a href={`/region/${region.id}`} class="hover:text-white">{region.name.split(' / ')[0]}</a></li>}
         </ol>
       </nav>
 
-      <!-- Magnitude Hero -->
-      <div class="rounded-2xl p-8 mb-8 text-center border" style={`background-color: ${magnitudeColor}10; border-color: ${magnitudeColor}30`}>
-        <div class="text-8xl font-bold mb-2" style={`color: ${magnitudeColor}`}>
-          M{earthquake.magnitude.toFixed(1)}
+      <header class="mt-5 max-w-4xl">
+        <h1 class="text-balance text-[2.6rem] font-bold leading-[1.05] tracking-tight sm:text-6xl">
+          {famousName
+            ? <>Magnitude <span class="tabular-nums" style={`color: ${magnitudeColor}`}>{earthquake.magnitude.toFixed(1)}</span>: the {famousName}</>
+            : <>{earthquake.magnitude >= 8 && earthquake.magnitude < 9 ? 'An' : 'A'} <span class="tabular-nums" style={`color: ${magnitudeColor}`}>{earthquake.magnitude.toFixed(1)}</span> earthquake {nearCity ? `near ${nearCity}` : <UnitValue {...spokenPlace} />}</>}
+        </h1>
+        <p class="mt-5 max-w-[60ch] text-lg leading-relaxed text-neutral-200 sm:text-xl">
+          It struck {spokenDate} at {spokenTime}{nearCity && <>, <UnitValue {...spokenPlace} /></>}. {magnitudeMeaning(earthquake.magnitude)}
+        </p>
+      </header>
+
+      <div class="mt-10 grid gap-12 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-16">
+        <div class="space-y-12">
+          <section id="comments" class="scroll-mt-24" aria-labelledby="comments-heading">
+            <h2 id="comments-heading" class="mb-4 text-2xl font-bold">Did you feel it?</h2>
+            <QuakeCommentsIsland client:load earthquakeId={earthquake.id} usgsFelt={earthquake.felt ?? 0} timestamp={earthquake.timestamp} />
+          </section>
+          <div>
+            <ShareEarthquake client:visible id={earthquake.id} url={pageUrl} magnitude={earthquake.magnitude} place={earthquake.place} timestamp={earthquake.timestamp} />
+          </div>
         </div>
-        <div class="text-2xl font-semibold text-white mb-2">{magnitudeLabel}</div>
-        <div class="text-neutral-400"><UnitValue {...place} /></div>
-        <div class="text-sm text-neutral-500 mt-2">
-          {earthquake.time.toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-          {' '}at{' '}
-          {earthquake.time.toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' })}
+
+        <div class="space-y-12">
+          <section aria-labelledby="depth-heading">
+            <h2 id="depth-heading" class="mb-4 text-2xl font-bold">How deep it was</h2>
+            <DepthDrawing depthKm={earthquake.depth} color={magnitudeColor} />
+          </section>
+
+          {weekQuakes.length > 0 && <div><QuakeWeekIsland client:visible earthquake={{ ...earthquake, url: usgsUrl }} all={weekQuakes} /></div>}
         </div>
       </div>
 
-      <!-- Key Details Grid -->
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-        <div class="bg-neutral-900 rounded-xl p-5 border border-white/10">
-          <div class="text-xs text-neutral-500 uppercase tracking-wider mb-1">Depth</div>
-          <div class="text-2xl font-bold"><UnitValue {...depth} /></div>
-          <div class="text-xs text-neutral-500">{depthCategory}</div>
-        </div>
-        <div class="bg-neutral-900 rounded-xl p-5 border border-white/10">
-          <div class="text-xs text-neutral-500 uppercase tracking-wider mb-1">Felt by</div>
-          <div class="text-2xl font-bold">{feltTotal.toLocaleString('en-US')}</div>
-          <div class="text-xs text-neutral-500">{feltTotal === 1 ? 'person' : 'people'}</div>
-        </div>
-        <div class="bg-neutral-900 rounded-xl p-5 border border-white/10">
-          <div class="text-xs text-neutral-500 uppercase tracking-wider mb-1">Significance</div>
-          <div class="text-2xl font-bold">{earthquake.significance}</div>
-          <div class="text-xs text-neutral-500">USGS score</div>
-        </div>
-        <div class="bg-neutral-900 rounded-xl p-5 border border-white/10">
-          <div class="text-xs text-neutral-500 uppercase tracking-wider mb-1">Region</div>
-          <div class="text-lg font-bold leading-tight">{region?.name?.split(' / ')[0] || 'Bay Area'}</div>
-          <div class="text-xs text-neutral-500">{region?.county || ''} County</div>
-        </div>
-      </div>
-
-      <!-- Epicenter map -->
-      <section class="bg-neutral-900 rounded-xl p-4 border border-white/10 mb-8" aria-labelledby="epicenter-heading">
-        <h2 id="epicenter-heading" class="text-xl font-bold mb-4">Epicenter Location</h2>
-        <QuakeMapIsland client:visible earthquake={{ ...earthquake, url: usgsUrl }} />
-      </section>
-
-      <!-- Share card (OG image) -->
-      <div class="mb-8">
-        <ShareEarthquake client:visible id={earthquake.id} url={pageUrl} magnitude={earthquake.magnitude} place={earthquake.place} timestamp={earthquake.timestamp} />
-      </div>
-
-      <!-- Activation: Monitor my area (10x plan 3.3) -->
-      <div class="mb-8">
+      <div class="mt-12">
         <MonitorAreaIsland client:visible city={nearestCity} source="earthquake" headline={nearestCity ? `Get alerts for the next one near ${nearestCity}` : "Get alerts for the next one near you"} />
       </div>
 
-      <!-- Community reports -->
-      <section id="comments" class="bg-neutral-900 bg-gradient-to-b from-amber-500/20 to-neutral-900 rounded-xl p-4 sm:p-6 border border-white/10 mb-8 scroll-mt-24" aria-labelledby="comments-heading">
-        <h2 id="comments-heading" class="text-xl font-bold mb-1">Did you feel this earthquake?</h2>
-        <p class="text-sm text-neutral-400 mb-4">
-          Share your experience with the community. Your report helps others understand how it was felt in different areas.
-        </p>
-        <QuakeCommentsIsland client:visible earthquakeId={earthquake.id} usgsFelt={earthquake.felt ?? 0} timestamp={earthquake.timestamp} />
-      </section>
-
-      <!-- Location Info -->
-      <div class="bg-neutral-900 rounded-xl p-6 border border-white/10 mb-8">
-        <h2 class="text-xl font-bold mb-4 flex items-center gap-2">
-          <svg class="w-5 h-5 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-          Location Details
-        </h2>
-        <div class="grid grid-cols-2 gap-4 text-sm">
-          <div>
-            <div class="text-neutral-500">Latitude</div>
-            <div class="font-mono">{earthquake.latitude.toFixed(4)}°N</div>
-          </div>
-          <div>
-            <div class="text-neutral-500">Longitude</div>
-            <div class="font-mono">{earthquake.longitude.toFixed(4)}°W</div>
-          </div>
-          {locationContext && (
-            <>
-              <div>
-                <div class="text-neutral-500">Nearest City</div>
-                <div>{locationContext.nearestCity}</div>
-              </div>
-              <div>
-                <div class="text-neutral-500">Distance</div>
-                <div><UnitValue imperial={formatDistance(locationContext.distanceKm, 'imperial')} metric={formatDistance(locationContext.distanceKm, 'metric')} /></div>
-              </div>
-            </>
+      <div class="mt-12 grid gap-10 border-t border-white/10 pt-10 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-16">
+        <div class="max-w-[65ch] space-y-8 text-neutral-200">
+          {region && (
+            <section>
+              <h2 class="mb-2 text-xl font-bold text-white">Quakes around {region.name.split(' / ')[0]}</h2>
+              <p class="leading-relaxed">{region.description}</p>
+              <p class="mt-3"><a href={`/region/${region.id}`} class="font-medium text-amber-300 underline-offset-4 hover:underline">See recent quakes here</a></p>
+            </section>
           )}
+          <section>
+            <h2 class="mb-2 text-xl font-bold text-white">What this means for your home</h2>
+            <p class="leading-relaxed">Look up your address to see the nearest fault, whether the ground could liquefy or slide, and which past quakes were felt there. It&apos;s free.</p>
+            <p class="mt-3"><a href="/my-area?src=quake-page" class="font-medium text-amber-300 underline-offset-4 hover:underline">Check my address</a></p>
+          </section>
         </div>
-        {region && (
-          <div class="mt-4 pt-4 border-t border-white/5">
-            <div class="text-neutral-500 text-sm mb-1">Fault Line</div>
-            <div class="font-medium">{region.faultLine}</div>
-          </div>
-        )}
+
+        <section aria-labelledby="record-heading">
+          <h2 id="record-heading" class="mb-3 text-xl font-bold">For the record</h2>
+          <dl class="divide-y divide-white/10 text-sm [&>div]:flex [&>div]:justify-between [&>div]:gap-6 [&>div]:py-2.5 [&_dd]:text-right [&_dt]:text-neutral-400">
+            <div><dt>Magnitude</dt><dd>{earthquake.magnitude.toFixed(2)} ({magnitudeLabel.toLowerCase()})</dd></div>
+            <div><dt>Epicenter</dt><dd>{formatCoordinates(earthquake.latitude, earthquake.longitude)}</dd></div>
+            <div><dt>Depth</dt><dd><UnitValue {...depth} /></dd></div>
+            {region && <div><dt>Fault system</dt><dd>{region.faultLine}</dd></div>}
+            <div><dt>Event ID</dt><dd>{earthquake.id}</dd></div>
+            <div><dt>Source</dt><dd><a href={usgsUrl} target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:text-white">USGS event page</a></dd></div>
+          </dl>
+        </section>
       </div>
-
-      <!-- What This Means -->
-      <div class="bg-neutral-900 rounded-xl p-6 border border-white/10 mb-8">
-        <h2 class="text-xl font-bold mb-4">What This Means</h2>
-        <p class="text-neutral-300 mb-3">
-          A magnitude {earthquake.magnitude.toFixed(1)} earthquake is classified as <strong class="text-white">{magnitudeLabel}</strong>.
-          {earthquake.magnitude < 2.0 && ' Earthquakes below M2.0 are generally not felt and are detected only by instruments.'}
-          {earthquake.magnitude >= 2.0 && earthquake.magnitude < 3.0 && ' These are minor earthquakes that may be felt slightly near the epicenter but rarely cause damage.'}
-          {earthquake.magnitude >= 3.0 && earthquake.magnitude < 4.0 && ' These earthquakes are often felt near the epicenter but rarely cause significant damage.'}
-          {earthquake.magnitude >= 4.0 && earthquake.magnitude < 5.0 && ' These moderate earthquakes are felt widely and can cause minor damage to poorly constructed buildings.'}
-          {earthquake.magnitude >= 5.0 && ' Earthquakes at this magnitude can cause significant damage to poorly constructed buildings and are widely felt.'}
-        </p>
-        <p class="text-neutral-300">
-          At <UnitValue {...depth} /> depth, this is a {depthCategory.toLowerCase()} earthquake.
-          {earthquake.depth < 20 && ' Shallow earthquakes tend to produce more intense shaking near the epicenter.'}
-          {earthquake.depth >= 20 && earthquake.depth < 70 && ' At this intermediate depth, shaking is distributed over a wider area with moderate intensity.'}
-        </p>
-      </div>
-
-      <!-- Risk report CTA — the moment someone feels a quake is peak intent -->
-      <a
-        href="/my-area?src=quake-page"
-        class="flex flex-col sm:flex-row sm:items-center gap-4 p-5 mb-8 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] hover:bg-amber-500/10 transition-colors group"
-      >
-        <div class="w-10 h-10 rounded-xl bg-amber-500/15 flex items-center justify-center flex-shrink-0">
-          <svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-        </div>
-        <div class="flex-1">
-          <div class="font-semibold text-white">What does this mean for your home?</div>
-          <div class="text-sm text-neutral-400 mt-0.5">
-            Free report for your exact address: nearest fault, state liquefaction &amp; landslide zones, and felt-quake history.
-          </div>
-        </div>
-        <span class="text-sm font-medium text-amber-300 whitespace-nowrap group-hover:translate-x-0.5 transition-transform">
-          Check my address →
-        </span>
-      </a>
-
-      <!-- Did You Feel It + Links -->
-      <div class="grid md:grid-cols-2 gap-4 mb-8">
-        <a href={usgsUrl} target="_blank" rel="noopener noreferrer"
-          class="flex items-center gap-4 p-5 bg-neutral-900 rounded-xl border border-white/10 hover:bg-white/5 transition-colors">
-          <svg class="w-8 h-8 text-blue-400 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
-          <div>
-            <div class="font-semibold">View on USGS</div>
-            <div class="text-sm text-neutral-400">Official data & felt reports</div>
-          </div>
-          <svg class="w-4 h-4 text-neutral-400 ml-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-        </a>
-        <a href="/today" class="flex items-center gap-4 p-5 bg-neutral-900 rounded-xl border border-white/10 hover:bg-white/5 transition-colors">
-          <svg class="w-8 h-8 text-red-400 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
-          <div>
-            <div class="font-semibold">All Earthquakes Today</div>
-            <div class="text-sm text-neutral-400">See the full Bay Area activity</div>
-          </div>
-        </a>
-      </div>
-
-      {region && (
-        <div class="bg-neutral-900 rounded-xl p-6 border border-white/10 mb-8">
-          <h2 class="text-xl font-bold mb-2">About This Region</h2>
-          <p class="text-neutral-300 mb-4">{region.description}</p>
-          <a href={`/region/${region.id}`} class="text-blue-400 hover:text-blue-300 transition-colors text-sm">
-            View all {region.name} earthquakes →
-          </a>
-        </div>
-      )}
     </main>
 
-    <footer class="max-w-4xl mx-auto px-4 py-8 mt-4 border-t border-white/5">
+    <footer class="max-w-6xl mx-auto px-4 py-8 mt-4 border-t border-white/5">
       <p class="text-sm text-neutral-500 text-center">
         Data from <a href="https://earthquake.usgs.gov/" class="text-neutral-400 hover:text-white transition-colors">USGS Earthquake Hazards Program</a>
       </p>

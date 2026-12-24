@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic';
 import { Loader2 } from 'lucide-react';
 import { CommentThread } from '@/components/comment-thread';
+import { WeekChart } from '@/components/week-chart';
 import { UnitProvider } from '@/lib/unit-context';
 import type { Earthquake } from '@/lib/types';
 
@@ -12,7 +13,7 @@ const EarthquakeDetailMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="w-full h-[280px] bg-neutral-900/50 rounded-xl flex items-center justify-center">
+      <div className="w-full h-full bg-[#121212] flex items-center justify-center">
         <Loader2 className="w-6 h-6 animate-spin text-neutral-500" />
       </div>
     ),
@@ -20,10 +21,12 @@ const EarthquakeDetailMap = dynamic(
 );
 
 // Epicenter map for the server-rendered /earthquake/[id] page.
-export function QuakeMapIsland({ earthquake }: { earthquake: Earthquake }) {
+export function QuakeMapIsland({ earthquake, nearby, className }: { earthquake: Earthquake; nearby: Earthquake[]; className: string }) {
   return (
     <UnitProvider>
-      <EarthquakeDetailMap earthquake={earthquake} className="h-[280px]" />
+      <div className={className}>
+        <EarthquakeDetailMap earthquake={earthquake} nearbyEarthquakes={nearby} plain className="h-full" />
+      </div>
     </UnitProvider>
   );
 }
@@ -31,4 +34,9 @@ export function QuakeMapIsland({ earthquake }: { earthquake: Earthquake }) {
 // "Did you feel it?" reports for the server-rendered /earthquake/[id] page.
 export function QuakeCommentsIsland({ earthquakeId, usgsFelt, timestamp }: { earthquakeId: string; usgsFelt: number; timestamp: number }) {
   return <CommentThread earthquakeId={earthquakeId} usgsFelt={usgsFelt} timestamp={timestamp} />;
+}
+
+// This week's quakes with this one lit up.
+export function QuakeWeekIsland({ earthquake, all }: { earthquake: Earthquake; all: Earthquake[] }) {
+  return <WeekChart earthquake={earthquake} all={all} className="" headingClassName="text-2xl font-bold" />;
 }
