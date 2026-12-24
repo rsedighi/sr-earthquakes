@@ -1136,6 +1136,8 @@ Also fixed while getting `astro check` to zero errors (verify after deploy):
 - The pop-up's stats list gave way to a chart of the week's quakes with this one highlighted.
 - iPhones zoomed the page into any field under 16px (city search focuses itself) and stayed zoomed;
   fields are now 16px on touch devices.
+- The dashboard city card opened the change-city popup; it now links to `/city/[slug]`, with a small
+  "Change" button beside it. Once alerts are on, the alert card shrinks to a one-line status.
 
 ---
 

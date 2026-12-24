@@ -132,19 +132,18 @@ export function HeroQuake({
         </div>
       </button>
       
-      {experienceMode === 'calm' && (
-        <button
-          onClick={onSetCity}
-          className="md:col-span-1 card p-4 sm:p-5 text-left group transition-all hover:bg-white/[0.03]"
-        >
-        {myCityLoaded && myCity ? (
-          <div className="flex md:flex-col items-center md:items-start gap-3 sm:gap-4 md:gap-2 h-full">
+      {experienceMode === 'calm' && (myCityLoaded && myCity ? (
+        <div className="md:col-span-1 card relative group transition-all hover:bg-white/[0.03]">
+          <a
+            href={`/city/${myCity.cityName.toLowerCase().replace(/\s+/g, '-')}`}
+            className="flex md:flex-col items-center md:items-start gap-3 sm:gap-4 md:gap-2 h-full p-4 sm:p-5 pr-20 sm:pr-20 md:pr-5 rounded-[inherit]"
+          >
             <div className="w-14 h-14 md:w-12 md:h-12 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center flex-shrink-0">
               <span className="font-mono text-lg md:text-base font-bold text-white">
                 {myCity.areaCode || '—'}
               </span>
             </div>
-            <div className="flex-1 min-w-0 md:flex-none">
+            <div className="flex-1 min-w-0 md:flex-none max-w-full">
               <div className="flex items-center gap-2">
                 <span className="font-medium text-white truncate">{myCity.cityName}</span>
                 {myCityStats?.isElevated && (
@@ -152,17 +151,30 @@ export function HeroQuake({
                     Active
                   </span>
                 )}
+                <ChevronRight className="w-4 h-4 text-neutral-600 group-hover:text-neutral-400 transition-colors flex-shrink-0" />
               </div>
               <div className="text-xs text-neutral-500 mt-0.5">
                 <span className="text-neutral-300 font-medium tabular-nums">
                   {myCityStats?.nearbyThisWeek || 0}
                 </span>{' '}
-                nearby
+                nearby this week
               </div>
             </div>
-            <ChevronRight className="w-4 h-4 text-neutral-600 group-hover:text-neutral-400 transition-colors flex-shrink-0 md:hidden" />
-          </div>
-        ) : (
+          </a>
+          {/* Sibling of the link, not a child: interactive elements can't nest. */}
+          <button
+            onClick={onSetCity}
+            className="absolute right-2 top-1/2 -translate-y-1/2 md:top-2 md:translate-y-0 px-2.5 py-2 rounded-lg text-xs text-neutral-500 hover:text-white hover:bg-white/10 transition-colors"
+            aria-label="Change city"
+          >
+            Change
+          </button>
+        </div>
+      ) : (
+        <button
+          onClick={onSetCity}
+          className="md:col-span-1 card p-4 sm:p-5 text-left group transition-all hover:bg-white/[0.03]"
+        >
           <div className="flex md:flex-col items-center md:items-center md:justify-center gap-3 sm:gap-4 md:gap-2 h-full md:py-2">
             <div className="w-14 h-14 md:w-12 md:h-12 rounded-xl bg-white/[0.04] border border-dashed border-white/20 flex items-center justify-center flex-shrink-0">
               <House className="w-6 h-6 md:w-5 md:h-5 text-neutral-500" />
@@ -175,9 +187,8 @@ export function HeroQuake({
             </div>
             <ChevronRight className="w-4 h-4 text-neutral-600 group-hover:text-neutral-400 transition-colors flex-shrink-0 md:hidden" />
           </div>
-          )}
         </button>
-      )}
+      ))}
     </div>
   );
 }
