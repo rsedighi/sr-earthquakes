@@ -10,4 +10,4 @@ interface Props {
 }
 const { imperial, metric } = Astro.props;
 ---
-<span class="unit-imperial">{imperial}</span><span class="unit-metric">{metric}</span>
+{imperial === metric ? imperial : <><span class="unit-imperial">{imperial}</span><span class="unit-metric">{metric}</span></>}
