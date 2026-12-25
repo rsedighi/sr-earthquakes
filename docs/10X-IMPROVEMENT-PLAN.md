@@ -1153,6 +1153,8 @@ Also fixed while getting `astro check` to zero errors (verify after deploy):
 - App Review readiness: `rejectedPost` (`src/lib/content-filter.ts`) turns away slurs, threats, sexual content and
   untrusted links on every posting endpoint, `/terms` sets the posting rules, and `/admin/reports` lists reported posts
   to take down or restore. The first report of a post emails `OPS_ALERT_EMAIL`, a secret that still has to be set in production.
+- Admin pages asked for a pasted `ADMIN_TOKEN`. `/admin/*` and `/api/admin/*` now sit behind Cloudflare Access (a code sent
+  by email), and each admin API verifies that login (`src/lib/admin-auth.ts`). The leads list moved to `/api/admin/leads`.
 
 ---
 

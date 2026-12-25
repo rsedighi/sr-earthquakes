@@ -20,6 +20,9 @@ Astro 5 + React islands on Cloudflare Workers (`@astrojs/cloudflare`, `wrangler.
   coordinates, or free-form input.
 - HTML edge cache is keyed by `CF_VERSION_METADATA.id`; do not reintroduce a manual cache version.
 - `docs/10X-IMPROVEMENT-PLAN.md` is the roadmap; update it in the same change as the work.
+- Admin pages sign in through Cloudflare Access (email code), which covers `/admin` and `/api/admin` on baytremor.com.
+  Every new `/api/admin` route must call `denyUnlessAdmin` (`src/lib/admin-auth.ts`): `*.workers.dev` skips Access.
+  `backfill-earthquakes` is exempt and checks `ADMIN_BACKFILL_TOKEN` instead.
 - Maps use MapLibre GL with a self-hosted Protomaps basemap: tiles come from the PMTiles
   archive in `MEDIA_R2` (`BASEMAP_KEY` in `src/lib/basemap.ts`) via `/basemap/tiles/*`,
   glyphs/sprites from `public/basemap/`. Do not reintroduce third-party tile providers.

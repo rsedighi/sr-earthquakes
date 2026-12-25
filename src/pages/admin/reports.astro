@@ -7,12 +7,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     <div class="max-w-3xl mx-auto px-4 pt-8">
       <h1 class="text-xl font-semibold mb-2">Reported posts</h1>
       <p class="text-sm text-neutral-400 mb-6">Our terms promise a review within 24 hours. Posts hide themselves after three reports.</p>
-      <form id="auth" class="flex gap-2 max-w-md">
-        <input id="token" type="password" aria-label="Admin token" placeholder="Paste ADMIN_TOKEN"
-          class="flex-1 px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white" />
-        <button class="px-5 py-2.5 rounded-xl bg-white text-black font-medium text-sm">Load</button>
-      </form>
-      <p id="message" class="mt-4 text-sm text-neutral-400" role="status"></p>
+      <p id="message" class="mt-4 text-sm text-neutral-400" role="status">Loading…</p>
       <ul id="posts" class="mt-4 space-y-3"></ul>
     </div>
   </div>
@@ -21,14 +16,13 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 <script>
   import type { ReportedPost } from '@/lib/moderation';
 
-  const TOKEN_KEY = 'baytremor_admin_token'; // shared with /admin/leads
-  const token = document.getElementById('token') as HTMLInputElement;
+  localStorage.removeItem('baytremor_admin_token'); // left over from the old token sign-in
   const message = document.getElementById('message')!;
   const list = document.getElementById('posts')!;
-  token.value = localStorage.getItem(TOKEN_KEY) ?? '';
 
+  // With X-Requested-With, Access answers an expired login with a 401 instead of a redirect.
   const call = (init: RequestInit = {}) => fetch('/api/admin/reports', {
-    ...init, headers: { Authorization: `Bearer ${token.value.trim()}`, 'Content-Type': 'application/json' },
+    ...init, headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/json' },
   });
 
   function row(post: ReportedPost): HTMLLIElement {
@@ -62,18 +56,14 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
   async function load() {
     const res = await call();
     if (!res.ok) {
-      message.textContent = res.status === 401 ? 'Invalid token.' : `Error ${res.status}`;
+      message.textContent = res.status === 401 ? 'Your sign-in expired. Reload the page to sign in again.' : `Error ${res.status}`;
       return;
     }
-    localStorage.setItem(TOKEN_KEY, token.value.trim());
     const { posts } = (await res.json()) as { posts: ReportedPost[] };
     message.textContent = posts.length ? '' : 'Nothing has been reported.';
     list.textContent = '';
     for (const post of posts) list.appendChild(row(post));
   }
 
-  document.getElementById('auth')!.addEventListener('submit', (event) => {
-    event.preventDefault();
-    load();
-  });
+  load();
 </script>

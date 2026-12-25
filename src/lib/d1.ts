@@ -14,6 +14,7 @@ export type ForumCategory = 'earthquake' | 'general' | 'neighborhood' | 'prepare
 export type FeedbackType  = 'feedback' | 'improvement' | 'bug' | 'feature' | 'advertising';
 export type FeedbackStatus = 'new' | 'reviewed' | 'resolved' | 'archived';
 export type LeadCategory  = 'insurance' | 'retrofit' | 'preparedness' | 'general';
+export const LEAD_CATEGORIES: LeadCategory[] = ['insurance', 'retrofit', 'preparedness', 'general'];
 export type LeadStatus    = 'new' | 'contacted' | 'sold' | 'invalid' | 'unsubscribed';
 
 export interface Comment {

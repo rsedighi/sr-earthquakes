@@ -12,20 +12,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     <div class="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 pt-8">
       <h1 class="text-xl font-semibold mb-6">Leads</h1>
 
-      <div id="auth" class="max-w-sm space-y-3">
-        <label class="block text-sm text-neutral-400">Admin token</label>
-        <input
-          id="token"
-          type="password"
-          class="w-full px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white focus:outline-none focus:border-white/30"
-          placeholder="Paste ADMIN_TOKEN"
-        />
-        <button
-          id="load"
-          class="px-5 py-2.5 rounded-xl bg-white text-black font-medium text-sm hover:bg-neutral-200"
-        >Load leads</button>
-        <p id="error" class="text-xs text-red-400 hidden"></p>
-      </div>
+      <p id="message" class="text-sm text-neutral-400" role="status">Loading…</p>
 
       <div id="results" class="hidden mt-6">
         <div class="flex items-center gap-3 mb-4 text-sm text-neutral-400">
@@ -66,7 +53,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 </BaseLayout>
 
 <script>
-  const TOKEN_KEY = 'baytremor_admin_token';
+  localStorage.removeItem('baytremor_admin_token'); // left over from the old token sign-in
 
   interface LeadRow {
     createdAt: number;
@@ -88,30 +75,20 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
   let leads: LeadRow[] = [];
 
   const $ = (id: string) => document.getElementById(id)!;
-  const tokenInput = $('token') as HTMLInputElement;
-  const errorEl = $('error');
-
-  const saved = localStorage.getItem(TOKEN_KEY);
-  if (saved) tokenInput.value = saved;
+  const message = $('message');
 
   async function load() {
-    const token = tokenInput.value.trim();
-    if (!token) return;
-    errorEl.classList.add('hidden');
-
     const category = (document.getElementById('category') as HTMLSelectElement | null)?.value ?? '';
     const params = new URLSearchParams({ limit: '500' });
     if (category) params.set('category', category);
 
-    const res = await fetch(`/api/leads?${params}`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    // With this header, Access answers an expired login with a 401 instead of a redirect.
+    const res = await fetch(`/api/admin/leads?${params}`, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
     if (!res.ok) {
-      errorEl.textContent = res.status === 401 ? 'Invalid token.' : `Error ${res.status}`;
-      errorEl.classList.remove('hidden');
+      message.textContent = res.status === 401 ? 'Your sign-in expired. Reload the page to sign in again.' : `Error ${res.status}`;
       return;
     }
-    localStorage.setItem(TOKEN_KEY, token);
+    message.textContent = '';
 
     const data = (await res.json()) as { leads: LeadRow[]; total: number };
     leads = data.leads;
@@ -160,8 +137,7 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
     URL.revokeObjectURL(a.href);
   }
 
-  $('load').addEventListener('click', load);
   $('category').addEventListener('change', load);
   $('csv').addEventListener('click', downloadCsv);
-  tokenInput.addEventListener('keydown', e => e.key === 'Enter' && load());
+  load();
 </script>
