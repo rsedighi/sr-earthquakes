@@ -1,44 +1,28 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { HistoryFeed } from '@/components/history-feed';
-import { loadHistoricalEarthquakes, getHistoricalSummary } from '@/lib/historical';
+import { getArchivePart, type ArchiveSummary } from '@/lib/historical';
 import { getFeltHere } from '@/lib/d1';
 import { combineFelt } from '@/lib/felt';
-import { loadAllEarthquakes } from '@/lib/server-data';
-import { getRegionById } from '@/lib/regions';
-import { getEarthquakesSince, HISTORICAL_CUTOFF_MS } from '@/lib/earthquakes-db';
-import type { Earthquake } from '@/lib/types';
+import { getRegionById, REGIONS } from '@/lib/regions';
+import { getEarthquakesSince, getRecentTotals, HISTORICAL_CUTOFF_MS } from '@/lib/earthquakes-db';
 
 const { env } = Astro.locals.runtime;
 
-// Pull historical data + summary + post-cutoff D1 data in parallel. Fall back
-// to the USGS week feed if HISTORICAL_R2 is empty (not yet uploaded).
-const [r2Quakes, summary, weekQuakes, recentQuakes, feltHere] = await Promise.all([
-  loadHistoricalEarthquakes(env.HISTORICAL_R2),
-  getHistoricalSummary(env.HISTORICAL_R2, env.EARTHQUAKE_KV, env.DB),
-  loadAllEarthquakes('all_week'),
-  env.DB
-    ? getEarthquakesSince(env.DB, HISTORICAL_CUTOFF_MS)
-    : Promise.resolve([] as Earthquake[]),
+// The archive's totals are prepared once per upload; D1 adds everything since.
+const [archive, recentTotals, latest, feltHere] = await Promise.all([
+  getArchivePart(env.HISTORICAL_R2, env.EARTHQUAKE_KV, 'summary')
+    .then((json) => (json ? (JSON.parse(json) as ArchiveSummary) : null))
+    .catch((err) => { console.error('[history] archive summary failed:', err); return null; }),
+  getRecentTotals(env.DB),
+  getEarthquakesSince(env.DB, HISTORICAL_CUTOFF_MS, { limit: 25 }),
   getFeltHere(env.DB),
 ]);
+const hasHistorical = archive !== null;
+const totalCount = [...Object.values(archive?.byRegion ?? {}), ...recentTotals.map((r) => r.count)].reduce((a, b) => a + b, 0);
+const maxMagnitude = Math.max(archive?.maxMagnitude ?? 0, ...recentTotals.map((r) => r.maxMagnitude));
 
-// Merge R2 (historical) + D1 (post-cutoff), dedupe by id, newest first.
-const seen = new Set<string>();
-const merged: Earthquake[] = [];
-for (const q of recentQuakes) {
-  if (!seen.has(q.id)) { seen.add(q.id); merged.push(q); }
-}
-for (const q of r2Quakes) {
-  if (!seen.has(q.id)) { seen.add(q.id); merged.push(q); }
-}
-merged.sort((a, b) => b.timestamp - a.timestamp);
-
-const historicalQuakes = merged;
-const allQuakes = historicalQuakes.length > 0 ? historicalQuakes : weekQuakes;
-const hasHistorical = historicalQuakes.length > 0;
-
-const top25 = allQuakes.slice(0, 25).map(q => combineFelt({ ...q, feltHere: feltHere[q.id] })).map(eq => ({
+const top25 = latest.map(q => combineFelt({ ...q, feltHere: feltHere[q.id] })).map(eq => ({
   id: eq.id,
   magnitude: eq.magnitude,
   place: eq.place,
@@ -53,21 +37,21 @@ const top25 = allQuakes.slice(0, 25).map(q => combineFelt({ ...q, feltHere: felt
   region: eq.region,
 }));
 
-const dataStartYear = hasHistorical
-  ? new Date(summary.dateRange.start).getFullYear()
+const dataStartYear = archive
+  ? new Date(archive.startMs).getFullYear()
   : new Date().getFullYear();
 const yearsCovered = hasHistorical
   ? Math.max(1, new Date().getFullYear() - dataStartYear + 1)
   : 0;
 
-const maxRegionCount = summary.regionStats.length > 0
-  ? Math.max(...summary.regionStats.map(r => r.totalCount), 1)
-  : 1;
-
-const topRegions = summary.regionStats
-  .filter(r => r.totalCount > 0)
+const topRegions = REGIONS
+  .map(({ id }) => ({
+    regionId: id,
+    totalCount: (archive?.byRegion[id] ?? 0) + (recentTotals.find((r) => r.region === id)?.count ?? 0),
+  }))
   .sort((a, b) => b.totalCount - a.totalCount)
   .slice(0, 4);
+const maxRegionCount = Math.max(1, topRegions[0].totalCount);
 ---
 
 <BaseLayout
@@ -94,15 +78,15 @@ const topRegions = summary.regionStats
             <div class="space-y-4">
               <div class="flex items-center justify-between py-3 border-b border-white/5">
                 <span class="text-neutral-400">Total Earthquakes</span>
-                <span class="text-2xl font-light">{summary.totalCount.toLocaleString()}</span>
+                <span class="text-2xl font-light">{totalCount.toLocaleString()}</span>
               </div>
               <div class="flex items-center justify-between py-3 border-b border-white/5">
                 <span class="text-neutral-400">Swarm Events Detected</span>
-                <span class="text-2xl font-light">{summary.swarmSummaries.length}</span>
+                <span class="text-2xl font-light">{archive?.swarmCount}</span>
               </div>
               <div class="flex items-center justify-between py-3 border-b border-white/5">
                 <span class="text-neutral-400">Largest Recorded</span>
-                <span class="text-2xl font-light">M{summary.biggestQuake?.magnitude.toFixed(1) ?? '—'}</span>
+                <span class="text-2xl font-light">M{maxMagnitude.toFixed(1)}</span>
               </div>
               <div class="flex items-center justify-between py-3">
                 <span class="text-neutral-400">Data Range</span>
@@ -140,7 +124,7 @@ const topRegions = summary.regionStats
         </section>
       )}
 
-      <HistoryFeed client:load initialData={top25} totalCount={allQuakes.length} />
+      <HistoryFeed client:load initialData={top25} totalCount={totalCount} />
     </div>
   </div>
 </BaseLayout>

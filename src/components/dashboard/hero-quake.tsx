@@ -78,7 +78,7 @@ export function HeroQuake({
     <div className="grid grid-cols-1 md:grid-cols-4 gap-3 sm:gap-4">
       <button
         onClick={() => onViewDetails(notableQuake)}
-        className={`${experienceMode === 'calm' ? 'md:col-span-3' : 'md:col-span-4'} card p-4 sm:p-5 text-left group transition-all hover:bg-white/[0.03] ${heroAccent}`}
+        className={`${experienceMode === 'degraded' ? 'md:col-span-4' : 'md:col-span-3'} card p-4 sm:p-5 text-left group transition-all hover:bg-white/[0.03] ${heroAccent}`}
       >
         <div className="flex items-center gap-1.5 mb-3">
           <Zap className="w-3 h-3 text-neutral-500" />
@@ -132,7 +132,7 @@ export function HeroQuake({
         </div>
       </button>
       
-      {experienceMode === 'calm' && (myCityLoaded && myCity ? (
+      {experienceMode !== 'degraded' && (myCityLoaded && myCity ? (
         <div className="md:col-span-1 card relative group transition-all hover:bg-white/[0.03]">
           <a
             href={`/city/${myCity.cityName.toLowerCase().replace(/\s+/g, '-')}`}

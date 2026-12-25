@@ -18,7 +18,7 @@ import { getRegionById } from '@/lib/regions';
 import { useRealtimeEarthquakes } from '@/hooks/use-realtime-earthquakes';
 import { useHistoricalEarthquakes } from '@/hooks/use-historical-earthquakes';
 import { useMyCity } from '@/hooks/use-my-city';
-import { detectSwarms, findActiveEarthquake, getActiveEarthquakeExpiry } from '@/lib/analysis';
+import { detectSwarms, findActiveEarthquake, getActiveEarthquakeExpiry, needsSafetyPanel } from '@/lib/analysis';
 import { formatRadius } from '@/lib/units';
 import { useUnits } from '@/lib/unit-context';
 import { BayAreaLogo } from '@/components/bay-area-logo';
@@ -237,7 +237,7 @@ export function Dashboard({ historicalSummary, initialTab = 'live', initialFeed 
   }, [activeExpiry]);
   const experienceMode = feedState === 'delayed' || feedState === 'unavailable'
     ? 'degraded'
-    : activeEarthquake
+    : activeEarthquake && needsSafetyPanel(activeEarthquake)
       ? 'active'
       : 'calm';
 

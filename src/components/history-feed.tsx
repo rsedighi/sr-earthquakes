@@ -1,16 +1,17 @@
 'use client';
 
 import { quakeLine } from '@/lib/quake-place';
-import { combineFelt } from '@/lib/felt';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { formatDistanceToNow } from 'date-fns';
-import { Activity, Clock, MapPin, Loader2, Flame } from 'lucide-react';
+import { Activity, Clock, MapPin, Flame } from 'lucide-react';
 import type { Earthquake } from '@/lib/types';
 import { getMagnitudeColor } from '@/lib/analysis';
 import { UnitProvider, useUnits } from '@/lib/unit-context';
 import { formatDepthDeep, formatPlaceDistance } from '@/lib/units';
 import { trackAction } from '@/lib/telemetry';
+import { fromRegionHistory, type RegionHistory } from '@/lib/quake-rows';
+import { linkedRegion } from '@/lib/swarm-link';
 
 const HistoricalSwarms = dynamic(
   () => import('@/components/historical-swarms').then(mod => mod.HistoricalSwarms),
@@ -46,40 +47,75 @@ export function HistoryFeed(props: HistoryFeedProps) {
 
 function HistoryFeedInner({ initialData, totalCount }: HistoryFeedProps) {
   const { unitSystem } = useUnits();
-  const [allEarthquakes, setAllEarthquakes] = useState<Earthquake[] | null>(null);
-  const [isLoadingFull, setIsLoadingFull] = useState(false);
-  const [loadError, setLoadError] = useState(false);
+  // Each region arrives once, when it is first looked at.
+  const [quakes, setQuakes] = useState<Earthquake[]>([]);
+  const [loaded, setLoaded] = useState<ReadonlySet<string>>(new Set());
+  const [region, setRegion] = useState('');
+  const [failed, setFailed] = useState(false);
+  const requested = useRef(new Set<string>());
 
-  // The full archive is several MB, so it loads only on explicit request
-  // until server-side swarm aggregates exist (10x plan task 2.1).
-  const loadFullData = useCallback(async () => {
-    if (isLoadingFull || allEarthquakes) return;
-    setIsLoadingFull(true);
-    setLoadError(false);
+  const loadRegion = useCallback(async (id: string) => {
+    setRegion(id);
+    setFailed(false);
+    if (requested.current.has(id)) return;
+    requested.current.add(id);
     const startedAt = performance.now();
     try {
-      const res = await fetch('/api/earthquakes/list?all=true');
+      void import('@/components/historical-swarms'); // fetch the view alongside its data
+      const res = await fetch(`/api/earthquakes/region/${id}`);
       if (!res.ok) throw new Error('Failed to fetch');
-      const data = await res.json() as { earthquakes: Array<SerializedEarthquake & { time: string }> };
-      const quakes: Earthquake[] = data.earthquakes.map(
-        (eq) => combineFelt({
-          ...eq,
-          time: new Date(eq.time),
-        })
-      );
-      setAllEarthquakes(quakes);
-      trackAction('history_archive_loaded', { rows: quakes.length }, Math.round(performance.now() - startedAt));
+      const rows = fromRegionHistory(await res.json() as RegionHistory, id);
+      setQuakes((current) => [...current, ...rows]);
+      setLoaded((current) => new Set(current).add(id));
+      trackAction('history_archive_loaded', { rows: rows.length }, Math.round(performance.now() - startedAt));
     } catch (error) {
-      console.error('Failed to load full earthquake data');
+      console.error('Failed to load swarm data');
       trackAction('history_archive_failed', { message: error instanceof Error ? error.message : 'unknown' });
-      setLoadError(true);
-    } finally {
-      setIsLoadingFull(false);
+      requested.current.delete(id);
+      setFailed(true);
     }
-  }, [isLoadingFull, allEarthquakes]);
+  }, []);
+
+  const swarmsRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!swarmsRef.current) return;
+    // A link to a swarm can't wait for the browser to finish scrolling to it.
+    if (window.location.hash === '#swarms') {
+      swarmsRef.current.scrollIntoView({ behavior: 'instant' });
+      void loadRegion(linkedRegion());
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      void loadRegion(linkedRegion());
+    }, { rootMargin: '200px' });
+    observer.observe(swarmsRef.current);
+    return () => observer.disconnect();
+  }, [loadRegion]);
+
+  const retry = (
+    <div className="py-8 text-center">
+      <p className="mb-3 text-sm text-neutral-300">Couldn&apos;t load the swarms.</p>
+      <button
+        onClick={() => loadRegion(region)}
+        className="inline-flex items-center gap-2 px-5 py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-sm text-neutral-300 hover:text-white transition-colors"
+      >
+        <Flame className="w-4 h-4" />
+        Try again
+      </button>
+    </div>
+  );
+  const waiting = failed && !loaded.has(region) ? retry : <SwarmAnalysisSkeleton />;
 
   return (
     <div className="space-y-8">
+      <section ref={swarmsRef} id="swarms" className="scroll-mt-20 pt-8">
+        {loaded.size > 0
+          ? <HistoricalSwarms earthquakes={quakes} onRegionChange={loadRegion} pending={loaded.has(region) ? undefined : waiting} />
+          : waiting}
+      </section>
+
       {/* Server-rendered top 25 — visible without JS */}
       <section>
         <div className="flex items-center justify-between mb-4">
@@ -155,35 +191,6 @@ function HistoryFeedInner({ initialData, totalCount }: HistoryFeedProps) {
             </a>
           ))}
         </div>
-      </section>
-
-      {/* Full Swarm Analysis — progressive enhancement */}
-      <section className="min-h-[200px]">
-        {allEarthquakes ? (
-          <HistoricalSwarms earthquakes={allEarthquakes} />
-        ) : (
-          <div className="text-center py-8">
-            {isLoadingFull ? (
-              <div className="flex items-center justify-center gap-3 text-neutral-500">
-                <Loader2 className="w-5 h-5 animate-spin" />
-                <span className="text-sm">Loading swarm analysis…</span>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <button
-                  onClick={loadFullData}
-                  className="inline-flex items-center gap-2 px-5 py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-sm text-neutral-300 hover:text-white transition-colors"
-                >
-                  <Flame className="w-4 h-4" />
-                  {loadError ? 'Retry Loading Swarm Analysis' : 'Load Swarm Analysis'}
-                </button>
-                <p className="text-xs text-neutral-600">
-                  Analyzes {totalCount.toLocaleString()} historical earthquakes · large download
-                </p>
-              </div>
-            )}
-          </div>
-        )}
       </section>
     </div>
   );

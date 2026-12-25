@@ -13,7 +13,8 @@ import { findLandmark } from './landmarks';
 import type { Earthquake, USGSFeature } from './types';
 import { getRegionForCoordinates, REGIONS } from './regions';
 import { detectSwarms } from './analysis';
-import { getEarthquakesSince, HISTORICAL_CUTOFF_MS } from './earthquakes-db';
+import { HISTORICAL_CUTOFF_MS } from './earthquakes-db';
+import { toRow } from './quake-rows';
 
 const BAY_AREA_BOUNDS = {
   minLat: 36.9, maxLat: 38.35,
@@ -21,9 +22,7 @@ const BAY_AREA_BOUNDS = {
 };
 
 const MANIFEST_KEY = 'historical/manifest.json';
-const KV_SUMMARY_KEY = 'historical:summary:v1';
-const KV_QUAKES_META_KEY = 'historical:quakes-etag:v1';
-const SUMMARY_TTL = 60 * 60 * 6; // 6 hours
+const ARCHIVE_KEY = 'historical:archive:v1';
 
 interface Manifest {
   files: string[];
@@ -67,20 +66,25 @@ async function readManifest(bucket: R2Bucket): Promise<Manifest | null> {
 /**
  * Load all historical Bay Area earthquakes from R2.
  * Returns empty array if HISTORICAL_R2 not configured or manifest missing.
+ * A file that fails to load is skipped, unless `strict`, for callers that keep the result.
  */
 export async function loadHistoricalEarthquakes(
   bucket: R2Bucket | undefined,
+  { strict = false } = {},
 ): Promise<Earthquake[]> {
   if (!bucket) return [];
 
   const manifest = await readManifest(bucket);
-  if (!manifest || !manifest.files?.length) return [];
+  if (!manifest || !manifest.files?.length) {
+    if (strict) throw new Error('historical manifest unreadable');
+    return [];
+  }
 
   const fileResults = await Promise.all(
     manifest.files.map(async (key) => {
       try {
         const obj = await bucket.get(key);
-        if (!obj) return [] as Earthquake[];
+        if (!obj) throw new Error('missing file');
         const data = await obj.json<{ features?: USGSFeature[] }>();
         const quakes: Earthquake[] = [];
         for (const f of data.features ?? []) {
@@ -89,6 +93,7 @@ export async function loadHistoricalEarthquakes(
         }
         return quakes;
       } catch (err) {
+        if (strict) throw err;
         console.error(`[historical] failed to load ${key}:`, err);
         return [] as Earthquake[];
       }
@@ -109,190 +114,52 @@ export async function loadHistoricalEarthquakes(
   return merged;
 }
 
-// ─── Summary (small, KV-cached) ─────────────────────────────────────────────
+// ─── Prepared archive (KV-cached) ────────────────────────────────────────────
 
-export interface HistoricalSummary {
-  totalCount: number;
-  dateRange: { start: string; end: string };
-  magnitudeRange: { min: number; max: number; avg: number };
+/** Totals for the archive alone. Add D1's `getRecentTotals` for everything since. */
+export interface ArchiveSummary {
+  startMs: number;
+  maxMagnitude: number;
+  swarmCount: number;
   byRegion: Record<string, number>;
-  biggestQuake: {
-    id: string;
-    magnitude: number;
-    place: string;
-    timestamp: number;
-    region: string;
-  } | null;
-  regionStats: Array<{
-    regionId: string;
-    totalCount: number;
-    avgMagnitude: number;
-    maxMagnitude: number;
-  }>;
-  swarmSummaries: Array<{
-    id: string;
-    startTime: string;
-    endTime: string;
-    peakMagnitude: number;
-    totalCount: number;
-    region: string;
-  }>;
-  sanRamonCount: number;
-  santaClaraCount: number;
-  sanRamonSwarmCount: number;
-  santaClaraSwarmCount: number;
-  avgWeeklyRate: number;
-}
-
-function emptySummary(): HistoricalSummary {
-  const now = new Date().toISOString();
-  return {
-    totalCount: 0,
-    dateRange: { start: now, end: now },
-    magnitudeRange: { min: 0, max: 0, avg: 0 },
-    byRegion: {},
-    biggestQuake: null,
-    regionStats: [],
-    swarmSummaries: [],
-    sanRamonCount: 0,
-    santaClaraCount: 0,
-    sanRamonSwarmCount: 0,
-    santaClaraSwarmCount: 0,
-    avgWeeklyRate: 0,
-  };
-}
-
-function computeSummary(earthquakes: Earthquake[]): HistoricalSummary {
-  if (earthquakes.length === 0) return emptySummary();
-
-  const magnitudes = earthquakes.map((eq) => eq.magnitude);
-  const timestamps = earthquakes.map((eq) => eq.timestamp);
-
-  const byRegion: Record<string, number> = {};
-  for (const eq of earthquakes) byRegion[eq.region] = (byRegion[eq.region] || 0) + 1;
-
-  const biggestQuake = earthquakes.reduce(
-    (max, eq) => (eq.magnitude > max.magnitude ? eq : max),
-    earthquakes[0],
-  );
-
-  const regionStats = REGIONS.map((region) => {
-    const regionEqs = earthquakes.filter((eq) => eq.region === region.id);
-    const mags = regionEqs.map((eq) => eq.magnitude);
-    return {
-      regionId: region.id,
-      totalCount: regionEqs.length,
-      avgMagnitude: mags.length > 0 ? mags.reduce((a, b) => a + b, 0) / mags.length : 0,
-      maxMagnitude: mags.length > 0 ? Math.max(...mags) : 0,
-    };
-  });
-
-  const allSwarms = detectSwarms(earthquakes);
-  const swarmSummaries = allSwarms.slice(0, 50).map((s) => ({
-    id: s.id,
-    startTime: s.startTime.toISOString(),
-    endTime: s.endTime.toISOString(),
-    peakMagnitude: s.peakMagnitude,
-    totalCount: s.totalCount,
-    region: s.region,
-  }));
-
-  const sanRamonQuakes = earthquakes.filter((eq) => eq.region === 'san-ramon');
-  const santaClaraQuakes = earthquakes.filter((eq) => eq.region === 'santa-clara');
-  const sanRamonSwarms = detectSwarms(sanRamonQuakes);
-  const santaClaraSwarms = detectSwarms(santaClaraQuakes);
-
-  const startMs = Math.min(...timestamps);
-  const endMs = Math.max(...timestamps);
-  const spanWeeks = Math.max(1, (endMs - startMs) / (7 * 24 * 60 * 60 * 1000));
-  const avgWeeklyRate = Math.round(sanRamonQuakes.length / spanWeeks);
-
-  return {
-    totalCount: earthquakes.length,
-    dateRange: {
-      start: new Date(startMs).toISOString(),
-      end: new Date(endMs).toISOString(),
-    },
-    magnitudeRange: {
-      min: Math.min(...magnitudes),
-      max: Math.max(...magnitudes),
-      avg: magnitudes.reduce((a, b) => a + b, 0) / magnitudes.length,
-    },
-    byRegion,
-    biggestQuake: {
-      id: biggestQuake.id,
-      magnitude: biggestQuake.magnitude,
-      place: biggestQuake.place,
-      timestamp: biggestQuake.timestamp,
-      region: biggestQuake.region,
-    },
-    regionStats,
-    swarmSummaries,
-    sanRamonCount: sanRamonQuakes.length,
-    santaClaraCount: santaClaraQuakes.length,
-    sanRamonSwarmCount: sanRamonSwarms.length,
-    santaClaraSwarmCount: santaClaraSwarms.length,
-    avgWeeklyRate,
-  };
 }
 
 /**
- * Return the historical summary, served from KV cache when available.
- *
- * The summary covers BOTH:
- *   • R2 historical dataset (cutoff = HISTORICAL_CUTOFF_MS)
- *   • D1 `earthquakes` table (post-cutoff, populated by cron + backfill)
- *
- * Cache version = R2 manifest etag + count + max(time_ms) of D1, so the
- * summary auto-invalidates whenever new quakes are ingested.
+ * One prepared piece of the archive as JSON: 'summary' (`ArchiveSummary`) or a
+ * region id (`QuakeRow[]`). Reading all the files takes seconds, and they only
+ * change on `npm run upload:historical`, so every piece is built once per upload.
+ * Bump ARCHIVE_KEY if region bounds, landmarks or the row format change.
  */
-export async function getHistoricalSummary(
+export async function getArchivePart(
   bucket: R2Bucket | undefined,
   kv: KVNamespace,
-  db?: D1Database,
-): Promise<HistoricalSummary> {
-  if (!bucket) return emptySummary();
+  part: string,
+): Promise<string | null> {
+  const manifest = await bucket?.head(MANIFEST_KEY);
+  if (!bucket || !manifest) return null;
+  const keyFor = (name: string) => `${ARCHIVE_KEY}:${manifest.uploaded.getTime()}:${name}`;
 
-  const manifestHead = await bucket.head(MANIFEST_KEY);
-  const etag = manifestHead?.etag ?? 'none';
+  // No long cacheTtl: KV would also remember a miss for that long.
+  const cached = await kv.get(keyFor(part), 'text');
+  if (cached) return cached;
 
-  // Fold D1 state into the cache key so additions bust the cache automatically.
-  let d1Version = 'none';
-  if (db) {
-    const row = await db
-      .prepare('SELECT COUNT(*) AS cnt, COALESCE(MAX(time_ms), 0) AS maxt FROM earthquakes')
-      .first<{ cnt: number; maxt: number }>();
-    d1Version = `${row?.cnt ?? 0}:${row?.maxt ?? 0}`;
-  }
-  const versionKey = `${etag}|d1:${d1Version}`;
+  const parts = prepareArchive(await loadHistoricalEarthquakes(bucket, { strict: true }));
+  // Two first visitors may write the same keys at once, which KV can refuse. Either copy will do.
+  await Promise.allSettled(Object.entries(parts).map(([name, json]) => kv.put(keyFor(name), json)));
+  return parts[part] ?? null;
+}
 
-  const cachedVersion = await kv.get(KV_QUAKES_META_KEY, 'text');
-  if (cachedVersion === versionKey) {
-    const cached = await kv.get(KV_SUMMARY_KEY, 'json');
-    if (cached) return cached as HistoricalSummary;
-  }
-
-  // Build the full corpus: R2 (historical) + D1 (post-cutoff), deduped.
-  const [r2Quakes, recentQuakes] = await Promise.all([
-    loadHistoricalEarthquakes(bucket),
-    db ? getEarthquakesSince(db, HISTORICAL_CUTOFF_MS) : Promise.resolve([] as Earthquake[]),
-  ]);
-
-  const seen = new Set<string>();
-  const merged: Earthquake[] = [];
-  for (const q of recentQuakes) {
-    if (!seen.has(q.id)) { seen.add(q.id); merged.push(q); }
-  }
-  for (const q of r2Quakes) {
-    if (!seen.has(q.id)) { seen.add(q.id); merged.push(q); }
-  }
-
-  const summary = computeSummary(merged);
-
-  await Promise.all([
-    kv.put(KV_SUMMARY_KEY, JSON.stringify(summary), { expirationTtl: SUMMARY_TTL }),
-    kv.put(KV_QUAKES_META_KEY, versionKey, { expirationTtl: SUMMARY_TTL }),
-  ]);
-
-  return summary;
+function prepareArchive(all: Earthquake[]): Record<string, string> {
+  const quakes = all.filter((q) => q.timestamp < HISTORICAL_CUTOFF_MS); // D1 has everything later
+  const inRegion = Object.fromEntries(REGIONS.map((r) => [r.id, quakes.filter((q) => q.region === r.id)]));
+  const summary: ArchiveSummary = {
+    startMs: Math.min(...quakes.map((q) => q.timestamp)),
+    maxMagnitude: Math.max(...quakes.map((q) => q.magnitude)),
+    swarmCount: Math.min(50, detectSwarms(quakes).length),
+    byRegion: { ...Object.fromEntries(REGIONS.map((r) => [r.id, inRegion[r.id].length])), unknown: quakes.filter((q) => q.region === 'unknown').length },
+  };
+  return {
+    summary: JSON.stringify(summary),
+    ...Object.fromEntries(REGIONS.map((r) => [r.id, JSON.stringify(inRegion[r.id].map(toRow))])),
+  };
 }

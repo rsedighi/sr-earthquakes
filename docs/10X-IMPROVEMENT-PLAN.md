@@ -622,8 +622,11 @@ the full earthquake archive.
 - [ ] Return only fields required by each surface.
 - [ ] Precompute yearly/monthly/region aggregates during ingestion.
 - [~] Do not load the full archive 150ms after history mount.
-- [~] Load detailed rows only after explicit user intent ("Load Swarm Analysis" button).
-- [ ] Stop the `/history` page server render from loading the full archive on every request.
+- [~] Load detailed rows only when the swarm section is about to be seen. The "Load Swarm Analysis"
+  button hid the swarms below 25 quakes; they now sit above that list and load on scroll.
+- [~] Stop the `/history` page server render from loading the full archive on every request. Totals and
+  per-region quakes are prepared once per upload (`getArchivePart`); the swarm view loads one region
+  from `/api/earthquakes/region/:id`. `/api/earthquakes/list` still loads everything (My Area).
 - [ ] Add request cancellation and deduplication.
 - [ ] Add cache validators and a documented cache policy.
 - [ ] Measure response size, Worker CPU, D1/R2 reads, and client parse time.
@@ -1143,6 +1146,10 @@ Also fixed while getting `astro check` to zero errors (verify after deploy):
 - People can block a poster (App Review asks for it). Posts store a hash of a random id from the
   poster's phone or browser. Readers send the ids of comments they blocked in `X-Blocked-Comments`, and
   the server leaves out everything by those posters. Only the iPhone app offers it so far.
+- Swarms were only reachable from a button deep in `/history`. The homepage links to an active swarm and quake
+  pages to the one they belong to (`src/lib/swarm-link.ts`); `/history?region=&quake=#swarms` opens it.
+- Any felt M2.5+ quake opened a large Drop, Cover, and Hold On panel and hid the products, city card and app
+  banner. Below M4 it is now one quiet line; M4+ keeps the panel. The products show in every state.
 - App Review readiness: `rejectedPost` (`src/lib/content-filter.ts`) turns away slurs, threats, sexual content and
   untrusted links on every posting endpoint, `/terms` sets the posting rules, and `/admin/reports` lists reported posts
   to take down or restore. The first report of a post emails `OPS_ALERT_EMAIL`, a secret that still has to be set in production.
