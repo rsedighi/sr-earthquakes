@@ -1138,6 +1138,11 @@ Also fixed while getting `astro check` to zero errors (verify after deploy):
   fields are now 16px on touch devices.
 - The dashboard city card opened the change-city popup; it now links to `/city/[slug]`, with a small
   "Change" button beside it. Once alerts are on, the alert card shrinks to a one-line status.
+- D1 kept each quake's first automatic magnitude and location, so `/community` could say 3.4 and the
+  quake page 3.3. The cron now writes whatever USGS revised, for quakes up to a week old.
+- People can block a poster (App Review asks for it). Posts store a hash of a random id from the
+  poster's phone or browser. Readers send the ids of comments they blocked in `X-Blocked-Comments`, and
+  the server leaves out everything by those posters. Only the iPhone app offers it so far.
 
 ---
 

@@ -4,6 +4,7 @@ import { isDefaultReportText, type FeltReport } from './felt';
 import { trackAction } from './telemetry';
 
 const NAME_KEY = 'baytremor_display_name';
+const POSTER_KEY = 'baytremor_poster_id';
 const REPORTED_KEY = 'baytremor_reported_quakes';
 
 function read(key: string): string | null {
@@ -15,6 +16,15 @@ function write(key: string, value: string): void {
 
 export const getSavedName = () => read(NAME_KEY) ?? '';
 export const saveName = (name: string) => write(NAME_KEY, name);
+
+/** A random id sent with posts, so people can block whoever wrote one. */
+function posterId(): string {
+  const saved = read(POSTER_KEY);
+  if (saved) return saved;
+  const id = crypto.randomUUID();
+  write(POSTER_KEY, id);
+  return id;
+}
 
 function reportedQuakes(): string[] {
   try { return JSON.parse(read(REPORTED_KEY) ?? '[]') as string[]; } catch { return []; }
@@ -38,7 +48,7 @@ export async function postComment(input: NewComment): Promise<FeltReport> {
     res = await fetch('/api/comments', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...input, author: input.author.trim() || 'Anonymous' }),
+      body: JSON.stringify({ ...input, author: input.author.trim() || 'Anonymous', posterId: posterId() }),
     });
   } catch {
     throw new Error("Couldn't reach Bay Tremor. Check your connection and try again.");

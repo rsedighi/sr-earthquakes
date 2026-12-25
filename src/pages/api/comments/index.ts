@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { rateLimited } from '@/lib/abuse';
+import { blockedComments, posterHash, rateLimited } from '@/lib/abuse';
 import { NOT_FELT, publicArea } from '@/lib/felt';
 import { getComments, createComment, getCommentCountsBatch } from '@/lib/d1';
 import type { CommentEvent } from '@/durable-objects/CommentRoom';
@@ -27,8 +27,8 @@ export const GET: APIRoute = async ({ request, locals }) => {
     return Response.json({ error: 'earthquakeId is required' }, { status: 400 });
   }
 
-  const comments = await getComments(env.DB, earthquakeId);
-  return Response.json({ comments });
+  const comments = await getComments(env.DB, earthquakeId, blockedComments(request));
+  return Response.json({ comments }, { headers: { 'Cache-Control': 'no-store' } });
 };
 
 // POST /api/comments
@@ -79,6 +79,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     // A strength rating settles it; older clients only send feltIt.
     feltIt: level ? level > NOT_FELT : feltIt === true,
     intensity: level,
+    poster: await posterHash(body.posterId),
   });
 
   // Broadcast to CommentRoom DO for real-time updates

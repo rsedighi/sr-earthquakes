@@ -102,9 +102,12 @@ export function featuresToInsertable(features: USGSFeature[]): Array<{
   return out;
 }
 
+const REVISED = ['magnitude', 'place', 'time_ms', 'latitude', 'longitude', 'depth', 'felt', 'significance', 'url', 'region'];
+
 /**
- * Insert a batch of earthquakes into D1. Known quakes only get their USGS felt
- * count refreshed, since people keep reporting for days (idempotent).
+ * Insert a batch of earthquakes into D1. USGS keeps revising a quake for days
+ * (magnitude, location, felt count), so known quakes take whatever changed.
+ * A row with nothing new is not written, and a missing value never replaces a known one.
  * Returns { inserted, attempted }: `inserted` counts rows added or refreshed.
  *
  * D1 caps a single statement at ~100 bound params, so this batches via
@@ -121,8 +124,8 @@ export async function upsertEarthquakes(
     `INSERT INTO earthquakes
        (id, magnitude, place, time_ms, latitude, longitude, depth, felt, significance, url, region, source, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'usgs', ?)
-     ON CONFLICT(id) DO UPDATE SET felt = excluded.felt
-       WHERE excluded.felt IS NOT NULL AND excluded.felt IS NOT earthquakes.felt`,
+     ON CONFLICT(id) DO UPDATE SET ${REVISED.map((c) => `${c} = COALESCE(excluded.${c}, earthquakes.${c})`).join(', ')}
+       WHERE ${REVISED.map((c) => `COALESCE(excluded.${c}, earthquakes.${c}) IS NOT earthquakes.${c}`).join(' OR ')}`,
   );
 
   // Chunk to stay well under D1's per-batch statement limit.

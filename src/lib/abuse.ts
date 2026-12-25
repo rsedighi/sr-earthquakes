@@ -9,6 +9,21 @@ export function clientIp(request: Request): string {
   return request.headers.get('cf-connecting-ip') ?? 'unknown';
 }
 
+const RANDOM_ID = /^[a-z0-9-]{16,64}$/i;
+
+/** What to store for the random id a phone or browser sends with its posts, so its owner can be blocked. */
+export async function posterHash(id: unknown): Promise<string | undefined> {
+  return typeof id === 'string' && RANDOM_ID.test(id) ? hashText(`poster:${id.toLowerCase()}`) : undefined;
+}
+
+/**
+ * Comment ids whose authors this reader blocked. The reader's phone keeps the list and sends
+ * it along, so the server never records who blocked whom.
+ */
+export function blockedComments(request: Request): string[] {
+  return (request.headers.get('x-blocked-comments') ?? '').split(',').map((id) => id.trim()).filter(Boolean).slice(0, 200);
+}
+
 /** Returns a 429 response when this visitor is posting too fast, otherwise null. */
 export async function rateLimited(env: Env, request: Request): Promise<Response | null> {
   try {

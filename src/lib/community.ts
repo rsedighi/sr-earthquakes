@@ -4,7 +4,7 @@
  * and rendered server-side on the page.
  */
 import { findLandmark } from './landmarks';
-import { rowToComment, type Comment } from './d1';
+import { NOT_BLOCKED, rowToComment, type Comment } from './d1';
 import { fetchEarthquakeDetail } from './usgs-detail';
 import { kmBetween } from './regions';
 import { getLastKnownEarthquakeFeed } from './kv';
@@ -139,7 +139,7 @@ async function weekUsgsFelt(kv?: KVNamespace): Promise<Map<string, number>> {
   return new Map((feed?.features ?? []).map((f) => [f.id, f.properties?.felt ?? 0]));
 }
 
-export async function getCommunityOverview(db: D1Database, kv: KVNamespace | undefined, requestedId?: string | null): Promise<CommunityOverview> {
+export async function getCommunityOverview(db: D1Database, kv: KVNamespace | undefined, requestedId?: string | null, blocked: string[] = []): Promise<CommunityOverview> {
   const now = Date.now();
   const usgsFeltLoading = weekUsgsFelt(kv);
   const [recentRows, reportedRows, feedRows, weekQuakes, weekReports] = await db.batch<Record<string, unknown>>([
@@ -151,8 +151,8 @@ export async function getCommunityOverview(db: D1Database, kv: KVNamespace | und
                 GROUP BY e.id ORDER BY e.time_ms DESC LIMIT 100`).bind(now - 30 * DAY),
     db.prepare(`SELECT c.*, e.magnitude, e.place, e.time_ms, e.latitude AS quake_lat, e.longitude AS quake_lon
                 FROM comments c JOIN earthquakes e ON e.id = c.earthquake_id
-                WHERE c.parent_id IS NULL AND c.hidden = 0 AND ${NOT_TALLY}
-                ORDER BY c.created_at DESC LIMIT 60`),
+                WHERE c.parent_id IS NULL AND c.hidden = 0 AND ${NOT_TALLY} AND ${NOT_BLOCKED}
+                ORDER BY c.created_at DESC LIMIT 60`).bind(JSON.stringify(blocked)),
     db.prepare('SELECT COUNT(*) AS n FROM earthquakes WHERE time_ms >= ?').bind(now - 7 * DAY),
     db.prepare(`SELECT COUNT(*) AS n FROM comments c WHERE c.created_at >= ? AND c.parent_id IS NULL AND c.hidden = 0 AND ${NOT_TALLY}`).bind(now - 7 * DAY),
   ]);
@@ -175,7 +175,7 @@ export async function getCommunityOverview(db: D1Database, kv: KVNamespace | und
   }
 
   const [reports, cluster] = selected
-    ? await Promise.all([loadReports(db, selected.ids), loadCluster(db, selected)])
+    ? await Promise.all([loadReports(db, selected.ids, blocked), loadCluster(db, selected)])
     : [[], null];
 
   return {
@@ -225,11 +225,11 @@ async function loadQuake(db: D1Database, id: string): Promise<CommunityQuake | n
   return toQuake({ ...detail, time_ms: detail.timestamp, reports: 0, felt_here: 0, last_report_at: null });
 }
 
-async function loadReports(db: D1Database, ids: string[]): Promise<Comment[]> {
+async function loadReports(db: D1Database, ids: string[], blocked: string[]): Promise<Comment[]> {
   const { results } = await db
-    .prepare(`SELECT * FROM comments WHERE earthquake_id IN (${ids.map(() => '?').join(',')}) AND hidden = 0
-              ORDER BY created_at DESC LIMIT 500`)
-    .bind(...ids)
+    .prepare(`SELECT c.* FROM comments c WHERE c.earthquake_id IN (${ids.map(() => '?').join(',')}) AND c.hidden = 0 AND ${NOT_BLOCKED}
+              ORDER BY c.created_at DESC LIMIT 500`)
+    .bind(...ids, JSON.stringify(blocked))
     .all();
   return results.map(rowToComment);
 }
