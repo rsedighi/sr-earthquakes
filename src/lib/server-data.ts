@@ -122,6 +122,3 @@ export async function getRecentUSGSQuakes(limit = 15): Promise<Earthquake[]> {
   const quakes = await loadAllEarthquakes('all_day');
   return quakes.slice(0, limit);
 }
-
-// Historical summary lives in `./historical.ts` (needs HISTORICAL_R2 + KV bindings).
-// Import from there directly in Astro pages: `getHistoricalSummary(env.HISTORICAL_R2, env.EARTHQUAKE_KV)`.

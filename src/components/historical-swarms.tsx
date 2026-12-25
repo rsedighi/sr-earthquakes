@@ -8,6 +8,7 @@ import { REGIONS, getRegionById, getLocationContext } from '@/lib/regions';
 import { detectSwarms, detectSwarmEpisodes, getMagnitudeColor, getMagnitudeLabel } from '@/lib/analysis';
 import { formatDepth } from '@/lib/units';
 import { useUnits } from '@/lib/unit-context';
+import { linkedRegion } from '@/lib/swarm-link';
 import {
   Activity,
   Calendar,
@@ -41,6 +42,9 @@ import { isEarthquakePopupOpen, useEarthquakePopup } from '@/hooks/use-earthquak
 interface HistoricalSwarmsProps {
   earthquakes: Earthquake[];
   className?: string;
+  onRegionChange?: (region: string) => void;
+  /** Shown in place of the results while the chosen region's quakes are missing. */
+  pending?: React.ReactNode;
 }
 
 interface YearlySwarmData {
@@ -123,16 +127,13 @@ const intensityColors = {
   extreme: { bg: 'bg-white/20', border: 'border-white/30', text: 'text-white' },
 };
 
-export function HistoricalSwarms({ earthquakes, className = '' }: HistoricalSwarmsProps) {
+export function HistoricalSwarms({ earthquakes, className = '', onRegionChange, pending }: HistoricalSwarmsProps) {
   const { unitSystem } = useUnits();
-  const [selectedRegion, setSelectedRegion] = useState('san-ramon');
+  const [selectedRegion, setSelectedRegion] = useState(linkedRegion);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [expandedYears, setExpandedYears] = useState<Set<number>>(new Set([2024, 2023, 2022]));
   const [showAllSwarms, setShowAllSwarms] = useState(false);
   const [minMagnitude, setMinMagnitude] = useState(0);
   
-  // Drill-down state
-  const [selectedEpisode, setSelectedEpisode] = useState<SwarmEpisode | null>(null);
   const { earthquake: selectedEarthquake, open: openEarthquake, close: closeEarthquake } = useEarthquakePopup();
   
   const region = getRegionById(selectedRegion);
@@ -142,6 +143,17 @@ export function HistoricalSwarms({ earthquakes, className = '' }: HistoricalSwar
     groupSwarmsByYear(earthquakes, selectedRegion),
     [earthquakes, selectedRegion]
   );
+  const [linkedEpisode] = useState(() => {
+    // Links from other pages name one quake in the swarm to open.
+    const quakeId = new URLSearchParams(window.location.search).get('quake');
+    if (!quakeId) return null;
+    return yearlyData.flatMap(yd => yd.episodes).find(e => e.earthquakes.some(eq => eq.id === quakeId)) ?? null;
+  });
+  // Drill-down state
+  const [selectedEpisode, setSelectedEpisode] = useState<SwarmEpisode | null>(linkedEpisode);
+  const [expandedYears, setExpandedYears] = useState(() => new Set([
+    linkedEpisode ? getYear(linkedEpisode.startTime) : yearlyData[0]?.year,
+  ]));
   
   // Filter data by minimum magnitude
   const filteredYearlyData = useMemo(() => {
@@ -234,6 +246,7 @@ export function HistoricalSwarms({ earthquakes, className = '' }: HistoricalSwar
                   key={r.id}
                   onClick={() => {
                     setSelectedRegion(r.id);
+                    onRegionChange?.(r.id);
                     setIsDropdownOpen(false);
                   }}
                   className={`w-full flex items-center gap-3 p-3 hover:bg-white/5 transition-colors text-left ${
@@ -274,6 +287,7 @@ export function HistoricalSwarms({ earthquakes, className = '' }: HistoricalSwar
         </div>
       </div>
       
+      {pending ?? <>
       {/* Summary Stats */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
           <div className="p-4 bg-white/[0.02] rounded-xl border border-white/5">
@@ -652,6 +666,8 @@ export function HistoricalSwarms({ earthquakes, className = '' }: HistoricalSwar
           </p>
         </div>
       )}
+      
+      </>}
       
       {/* Episode Drill-Down Modal - Datadog Style */}
       {selectedEpisode && (

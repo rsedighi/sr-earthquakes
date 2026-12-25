@@ -182,6 +182,34 @@ export async function getEarthquakesSince(
   return results.map(rowToEarthquake);
 }
 
+/** One region's stored quakes between two moments, newest first. */
+export async function getRegionEarthquakes(
+  db: D1Database,
+  region: string,
+  fromMs: number,
+  toMs = Number.MAX_SAFE_INTEGER,
+): Promise<Earthquake[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT id, magnitude, place, time_ms, latitude, longitude, depth, felt, significance, url, region
+         FROM earthquakes
+        WHERE time_ms BETWEEN ? AND ? AND region = ?
+        ORDER BY time_ms DESC`,
+    )
+    .bind(fromMs, toMs, region)
+    .all<EarthquakeRow>();
+  return results.map(rowToEarthquake);
+}
+
+/** Count and largest magnitude per region since the archive ends. */
+export async function getRecentTotals(db: D1Database) {
+  const { results } = await db
+    .prepare('SELECT region, COUNT(*) AS count, MAX(magnitude) AS maxMagnitude FROM earthquakes WHERE time_ms >= ? GROUP BY region')
+    .bind(HISTORICAL_CUTOFF_MS)
+    .all<{ region: string | null; count: number; maxMagnitude: number }>();
+  return results;
+}
+
 /**
  * Return the most recent `time_ms` we've stored, or null if the table is empty.
  * Used by the backfill route to resume where we left off.

@@ -34,6 +34,7 @@ import { CompactEarthquakeRow } from './earthquake-rows';
 import { earthquakePagePath } from '@/lib/share-copy';
 import { onPlainClick } from '@/hooks/use-earthquake-popup';
 import { CollapsibleAlert } from './collapsible-alert';
+import { SwarmLink } from './swarm-link';
 import { HeroQuake } from './hero-quake';
 import { IOSAppBanner } from './prompts';
 
@@ -305,6 +306,8 @@ export function LiveTab({
           onSetCity={onSetCity}
         />
       )}
+
+      <SwarmLink earthquakes={realtimeQuakes} />
 
       {monitorSlot}
 

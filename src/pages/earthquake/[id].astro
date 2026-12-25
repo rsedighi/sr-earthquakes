@@ -7,6 +7,8 @@ import DepthDrawing from '@/components/depth-drawing.astro';
 import { QuakeCommentsIsland, QuakeMapIsland, QuakeWeekIsland } from '@/components/quake-page-islands';
 import { fetchEarthquakeDetail } from '@/lib/usgs-detail';
 import { getFeltHere } from '@/lib/d1';
+import { getRegionEarthquakes } from '@/lib/earthquakes-db';
+import { findSwarmOf } from '@/lib/swarm-link';
 import { loadHomepageSnapshot } from '@/lib/server-data';
 import { famousName, quakeLineInText, quakePlace } from '@/lib/quake-place';
 import { formatCoordinates, magnitudeMeaning } from '@/lib/quake-facts';
@@ -93,6 +95,12 @@ const spokenTime = earthquake.time.toLocaleTimeString('en-US', { timeZone: 'Amer
 const weekQuakes = Date.now() - earthquake.timestamp < 7 * 86_400_000
   ? (await loadHomepageSnapshot(Astro.locals.runtime.env.EARTHQUAKE_KV)).earthquakes
   : [];
+
+// Optional extra: the page must still load if this lookup fails.
+const swarm = await getRegionEarthquakes(Astro.locals.runtime.env.DB, earthquake.region, earthquake.timestamp - 90 * 86_400_000, earthquake.timestamp + 90 * 86_400_000)
+  .then((quakes) => findSwarmOf(earthquake, quakes))
+  .catch(() => null);
+const swarmDay = (d: Date) => d.toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric' });
 ---
 
 <BaseLayout
@@ -128,6 +136,12 @@ const weekQuakes = Date.now() - earthquake.timestamp < 7 * 86_400_000
         <p class="mt-5 max-w-[60ch] text-lg leading-relaxed text-neutral-200 sm:text-xl">
           It struck {spokenDate} at {spokenTime}{where.imperial.area && ` in the ${where.imperial.area}`}. {magnitudeMeaning(earthquake.magnitude)}
         </p>
+        {swarm && (
+          <p class="mt-4 text-base text-neutral-300">
+            Part of a swarm: {swarm.count} quakes around {swarm.place}, {swarmDay(swarm.start)} to {swarmDay(swarm.end)}.{' '}
+            <a href={swarm.href} class="font-medium text-amber-300 underline-offset-4 hover:underline">See the whole swarm</a>
+          </p>
+        )}
       </header>
 
       <div class="mt-10 grid gap-12 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-16">
