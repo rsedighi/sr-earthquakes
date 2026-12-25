@@ -949,7 +949,7 @@ Phase 4 exit checklist:
   track the share with `hasNote` on `felt_report_submitted` (before: about 4 in 10 had one).
 - [~] Add anti-spam/rate limiting (`POST_LIMITER`, 20 posts/min per IP).
 - [~] Link contributors back to saved-area activation (alert link after reporting).
-- [ ] Move the iPhone app from `/api/forum/*` to `/api/community` and send `intensity`, then retire the forum API and tables.
+- [~] Move the iPhone app from `/api/forum/*` to `/api/community` and send `intensity` (built after app build 3), then retire the forum API and tables once nobody runs build 3 or older.
 - [ ] Measure whether community features increase retention.
 
 Phase 5 exit checklist:

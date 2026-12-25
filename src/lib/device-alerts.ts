@@ -4,6 +4,7 @@
  * a phone twice for the same quake.
  */
 import { distanceMiles, isAPNsConfigured, sendAPNs, type APNsEnv, type APNsEnvironment, type NotificationPayload } from './apns';
+import { findLandmark } from './landmarks';
 import { quakeAlertText, subscriptionId, trackDelivery } from './push';
 
 const SEND_CONCURRENCY = 25;
@@ -88,6 +89,8 @@ export async function dispatchDeviceAlerts(
       .map(async (target) => ({ ...target, id: await subscriptionId(`apns:${target.device.token}`) })),
   );
 
+  const landmark = findLandmark(quake.latitude, quake.longitude);
+
   for (let i = 0; i < targets.length; i += SEND_CONCURRENCY) {
     const group = targets.slice(i, i + SEND_CONCURRENCY);
     // Claim before sending: a crash in between loses one alert instead of repeating it.
@@ -102,7 +105,7 @@ export async function dispatchDeviceAlerts(
         ...quakeAlertText(quake, target.distance, city),
         collapseId: `quake-${quake.earthquakeId}`,
         timeSensitive: quake.magnitude >= TIME_SENSITIVE_MAGNITUDE,
-        quake,
+        quake: { ...quake, landmark },
       });
       return { ...target, city, result };
     }));
