@@ -1,7 +1,5 @@
 import type { APIRoute } from 'astro';
-import { saveLead, getLeads, type LeadCategory, type LeadStatus } from '@/lib/d1';
-
-const VALID_CATEGORIES: LeadCategory[] = ['insurance', 'retrofit', 'preparedness', 'general'];
+import { saveLead, LEAD_CATEGORIES, type LeadCategory } from '@/lib/d1';
 
 // Max lead submissions per IP per hour. KV increments are not atomic, so treat
 // this as spam damping, not a hard guarantee.
@@ -69,7 +67,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     return Response.json({ error: 'A valid email is required' }, { status: 400 });
   }
 
-  const cat: LeadCategory = VALID_CATEGORIES.includes(category as LeadCategory)
+  const cat: LeadCategory = LEAD_CATEGORIES.includes(category as LeadCategory)
     ? (category as LeadCategory)
     : 'general';
 
@@ -132,40 +130,6 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     return Response.json({ success: true, leadId: lead.id }, { status: 201 });
   } catch (err) {
     console.error('[api/leads POST]', err);
-    return Response.json({ error: 'Internal server error' }, { status: 500 });
-  }
-};
-
-// GET /api/leads — admin only. Auth: `Authorization: Bearer <ADMIN_TOKEN>`.
-// Set the secret with: `npx wrangler secret put ADMIN_TOKEN`.
-export const GET: APIRoute = async ({ request, locals }) => {
-  const { env } = locals.runtime;
-
-  const expected = env.ADMIN_TOKEN;
-  if (!expected) {
-    return Response.json({ error: 'Server misconfigured: ADMIN_TOKEN not set' }, { status: 500 });
-  }
-  const auth = request.headers.get('Authorization') ?? '';
-  if (auth !== `Bearer ${expected}`) {
-    return Response.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
-  const url = new URL(request.url);
-  const status = url.searchParams.get('status') as LeadStatus | null;
-  const category = url.searchParams.get('category') as LeadCategory | null;
-  const limit = Math.min(parseInt(url.searchParams.get('limit') ?? '100', 10), 500);
-  const skip = parseInt(url.searchParams.get('skip') ?? '0', 10);
-
-  try {
-    const { leads, total } = await getLeads(env.DB, {
-      limit,
-      skip,
-      status: status ?? undefined,
-      category: category && VALID_CATEGORIES.includes(category) ? category : undefined,
-    });
-    return Response.json({ leads, total });
-  } catch (err) {
-    console.error('[api/leads GET]', err);
     return Response.json({ error: 'Internal server error' }, { status: 500 });
   }
 };

@@ -87,7 +87,7 @@ const BROWSER_HTML_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
 // Dynamic routes whose HTML embeds hashed asset paths AND/OR per-user data —
 // must never be served from the edge HTML cache. Matches the exact path or
 // any sub-path (e.g. '/community' and '/community/general/foo').
-const CACHE_BYPASS_PATHS = ['/', '/api', '/community', '/my-area', '/history'];
+const CACHE_BYPASS_PATHS = ['/', '/admin', '/api', '/community', '/my-area', '/history'];
 
 const PREVIEW_ROBOTS_TAG = 'noindex, nofollow, noarchive';
 const PREVIEW_ROBOTS_TXT = 'User-agent: *\nDisallow: /\n';

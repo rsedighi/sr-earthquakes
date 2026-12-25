@@ -98,6 +98,9 @@ binding = "CF_VERSION_METADATA"
 
 # ── Browser push (public VAPID key; private key is the VAPID_PRIVATE_JWK secret) ──
 [vars]
+# Cloudflare Access app that guards the admin pages (src/lib/admin-auth.ts). Not secrets.
+ACCESS_ISSUER = "https://small-bread-a45a.cloudflareaccess.com"
+ACCESS_AUD = "453ebb6d8e52b342a1a73b920fcbd34860246f40cd4bbc57a38ee2950dbc710d"
 VAPID_PUBLIC_KEY = "BCSs4CepsdqlPHegcw4Q7_Mf_zx0bTH37BU9mWVafFi8dOGoLLgFdeT-M4jrPvY1sisJG7WUtJOzvhb3-eC61B0"
 
 # ── Preview / staging (preview.baytremor.com) ────────────────────────────────
@@ -164,5 +167,8 @@ crons = []
 # https://baytremor.com). Setting it in Wrangler vars would not change
 # canonicals/sitemaps baked in at `astro build`. Preview is noindexed instead.
 [env.preview.vars]
+# Cloudflare Access app that guards the admin pages (src/lib/admin-auth.ts). Not secrets.
+ACCESS_ISSUER = "https://small-bread-a45a.cloudflareaccess.com"
+ACCESS_AUD = "5dccd67cdebb0fc45b67fbee26f169a692039387f430cd8061590ec9d66dd20d"
 PREVIEW_MODE = "1"
 VAPID_PUBLIC_KEY = "BCSs4CepsdqlPHegcw4Q7_Mf_zx0bTH37BU9mWVafFi8dOGoLLgFdeT-M4jrPvY1sisJG7WUtJOzvhb3-eC61B0"
