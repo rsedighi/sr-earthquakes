@@ -28,6 +28,12 @@ export function generateWebsiteSchema() {
   };
 }
 
+export const MAKER = {
+  name: 'Ramin Sedighi',
+  linkedin: 'https://linkedin.com/in/rsedighi',
+  x: 'https://x.com/ramin_sed',
+};
+
 // Organization Schema
 export function generateOrganizationSchema() {
   return {
@@ -38,8 +44,9 @@ export function generateOrganizationSchema() {
     logo: `${baseUrl}/android-chrome-512x512.png`,
     description: 'Bay Area earthquake monitoring and seismic activity tracking service.',
     sameAs: [
-      'https://twitter.com/baytremor',
+      'https://x.com/baytremor',
     ],
+    founder: { '@type': 'Person', name: MAKER.name, url: `${baseUrl}/about#who`, sameAs: [MAKER.linkedin, MAKER.x] },
     contactPoint: {
       '@type': 'ContactPoint',
       contactType: 'customer service',

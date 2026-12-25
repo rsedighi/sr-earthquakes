@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { blockedComments, posterHash, rateLimited } from '@/lib/abuse';
+import { rejectedPost } from '@/lib/content-filter';
 import { NOT_FELT, publicArea } from '@/lib/felt';
 import { getComments, createComment, getCommentCountsBatch } from '@/lib/d1';
 import type { CommentEvent } from '@/durable-objects/CommentRoom';
@@ -65,6 +66,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (location.length > 80) {
     return Response.json({ error: 'Location too long (max 80 chars)' }, { status: 400 });
   }
+  const rejected = rejectedPost(author, content, location);
+  if (rejected) return Response.json({ error: rejected }, { status: 422 });
   if (intensity != null && !(Number.isInteger(intensity) && (intensity as number) >= 1 && (intensity as number) <= 6)) {
     return Response.json({ error: 'intensity must be a whole number from 1 to 6' }, { status: 400 });
   }

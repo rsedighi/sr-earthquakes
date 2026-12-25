@@ -1,0 +1,66 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+
+const baseUrl = import.meta.env.PUBLIC_BASE_URL ?? 'https://baytremor.com';
+const year = new Date().getFullYear();
+---
+
+<BaseLayout
+  title="Terms of Use | Bay Tremor"
+  description="The rules for using Bay Tremor and posting on it, on the website and in the iOS app."
+  canonical={`${baseUrl}/terms`}
+  noindex={true}
+>
+  <main class="min-h-screen bg-black text-white pb-20 md:pb-0">
+    <div class="max-w-3xl mx-auto px-6 py-16">
+      <div class="mb-12">
+        <a href="/" class="inline-flex items-center gap-2 text-cyan-400 hover:text-cyan-300 transition-colors mb-8">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+          Back to Bay Tremor
+        </a>
+        <h1 class="text-4xl font-bold mb-4">Terms of Use</h1>
+        <p class="text-neutral-400">Last updated: December 2026</p>
+        <p class="text-neutral-400 mt-2">These terms apply to <span class="text-white font-medium">baytremor.com</span> and the <span class="text-white font-medium">Bay Tremor iOS app</span>.</p>
+      </div>
+
+      <div class="space-y-12">
+        <section>
+          <h2 class="text-2xl font-semibold text-white mb-4">Not an early warning</h2>
+          <p class="text-neutral-300 mb-4">Bay Tremor shows earthquakes after they happen. Alerts usually arrive a few minutes later and can be late or fail to arrive. Never rely on Bay Tremor to protect your life or property. In an emergency, call 911 and follow official instructions.</p>
+        </section>
+
+        <section>
+          <h2 class="text-2xl font-semibold text-white mb-4">The information</h2>
+          <p class="text-neutral-300 mb-4">Earthquake data comes from the U.S. Geological Survey and can change as it is reviewed. Shaking and distances are estimates. Bay Tremor is provided as is, without warranties, and as far as the law allows we are not liable for decisions made from it.</p>
+        </section>
+
+        <section>
+          <h2 class="text-2xl font-semibold text-white mb-4">Posting</h2>
+          <p class="text-neutral-300 mb-4">There are no accounts. You are responsible for what you post, and posts are public. By posting you let us show your post on Bay Tremor. You must be at least 13 to post.</p>
+          <p class="text-neutral-300 mb-4">We have no tolerance for objectionable content or abusive people. Do not post:</p>
+          <ul class="list-disc list-inside text-neutral-300 space-y-2 ml-4">
+            <li>Threats, harassment, bullying or hate speech</li>
+            <li>Sexual or graphic content</li>
+            <li>False reports, or anything meant to cause panic</li>
+            <li>Private information about anyone</li>
+            <li>Spam, advertising or anything illegal</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 class="text-2xl font-semibold text-white mb-4">Reporting and removal</h2>
+          <p class="text-neutral-300 mb-4">Every post in the iOS app has a menu to report it or to block the person who wrote it. Reported posts are reviewed within 24 hours. We remove posts that break these rules and may stop the people behind them from posting. You can also write to <a href="mailto:support@baytremor.com" class="text-cyan-400 hover:text-cyan-300">support@baytremor.com</a>, including to have your own post deleted.</p>
+        </section>
+
+        <section>
+          <h2 class="text-2xl font-semibold text-white mb-4">Changes and contact</h2>
+          <p class="text-neutral-300 mb-4">We may update these terms. Using Bay Tremor after a change means you accept it. See also the <a href="/privacy" class="text-cyan-400 hover:text-cyan-300">Privacy Policy</a> and <a href="/support" class="text-cyan-400 hover:text-cyan-300">Support</a>.</p>
+        </section>
+      </div>
+
+      <div class="mt-16 pt-8 border-t border-neutral-800">
+        <p class="text-neutral-500 text-sm">© {year} Bay Tremor. All rights reserved.</p>
+      </div>
+    </div>
+  </main>
+</BaseLayout>

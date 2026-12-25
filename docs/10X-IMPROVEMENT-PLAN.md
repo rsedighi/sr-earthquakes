@@ -1143,6 +1143,9 @@ Also fixed while getting `astro check` to zero errors (verify after deploy):
 - People can block a poster (App Review asks for it). Posts store a hash of a random id from the
   poster's phone or browser. Readers send the ids of comments they blocked in `X-Blocked-Comments`, and
   the server leaves out everything by those posters. Only the iPhone app offers it so far.
+- App Review readiness: `rejectedPost` (`src/lib/content-filter.ts`) turns away slurs, threats, sexual content and
+  untrusted links on every posting endpoint, `/terms` sets the posting rules, and `/admin/reports` lists reported posts
+  to take down or restore. The first report of a post emails `OPS_ALERT_EMAIL`, a secret that still has to be set in production.
 
 ---
 

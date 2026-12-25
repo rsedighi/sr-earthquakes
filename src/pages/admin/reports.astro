@@ -1,0 +1,79 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Reported posts | Bay Tremor" description="Internal moderation page" canonical="https://baytremor.com/admin/reports" noindex>
+  <div class="min-h-screen bg-[#0a0a0a] text-white pb-24 md:pb-6">
+    <div class="max-w-3xl mx-auto px-4 pt-8">
+      <h1 class="text-xl font-semibold mb-2">Reported posts</h1>
+      <p class="text-sm text-neutral-400 mb-6">Our terms promise a review within 24 hours. Posts hide themselves after three reports.</p>
+      <form id="auth" class="flex gap-2 max-w-md">
+        <input id="token" type="password" aria-label="Admin token" placeholder="Paste ADMIN_TOKEN"
+          class="flex-1 px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white" />
+        <button class="px-5 py-2.5 rounded-xl bg-white text-black font-medium text-sm">Load</button>
+      </form>
+      <p id="message" class="mt-4 text-sm text-neutral-400" role="status"></p>
+      <ul id="posts" class="mt-4 space-y-3"></ul>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import type { ReportedPost } from '@/lib/moderation';
+
+  const TOKEN_KEY = 'baytremor_admin_token'; // shared with /admin/leads
+  const token = document.getElementById('token') as HTMLInputElement;
+  const message = document.getElementById('message')!;
+  const list = document.getElementById('posts')!;
+  token.value = localStorage.getItem(TOKEN_KEY) ?? '';
+
+  const call = (init: RequestInit = {}) => fetch('/api/admin/reports', {
+    ...init, headers: { Authorization: `Bearer ${token.value.trim()}`, 'Content-Type': 'application/json' },
+  });
+
+  function row(post: ReportedPost): HTMLLIElement {
+    const item = document.createElement('li');
+    item.className = 'p-4 rounded-xl border border-white/10';
+    // textContent throughout: this page shows whatever strangers typed.
+    const words = document.createElement('p');
+    words.className = 'whitespace-pre-wrap break-words';
+    words.textContent = post.content;
+    const about = document.createElement('p');
+    about.className = 'my-2 text-xs text-neutral-400';
+    about.textContent = `${post.author} · ${new Date(post.createdAt).toLocaleString()} · reported ${post.flags}× · ${post.hidden ? 'hidden' : 'visible'}`;
+    const button = document.createElement('button');
+    button.className = 'px-3 py-1.5 rounded-lg bg-white/10 text-sm';
+    button.textContent = post.hidden ? 'Put back and clear reports' : 'Take down';
+    button.onclick = async () => {
+      button.disabled = true;
+      const res = await call({ method: 'POST', body: JSON.stringify({ id: post.id, hidden: !post.hidden }) });
+      if (res.ok) return load();
+      button.disabled = false;
+      message.textContent = `That didn't save (error ${res.status}).`;
+    };
+    const quake = document.createElement('a');
+    quake.className = 'ml-3 text-sm text-cyan-400';
+    quake.href = `/earthquake/${encodeURIComponent(post.earthquakeId)}`;
+    quake.textContent = 'Open the quake';
+    for (const part of [words, about, button, quake]) item.appendChild(part);
+    return item;
+  }
+
+  async function load() {
+    const res = await call();
+    if (!res.ok) {
+      message.textContent = res.status === 401 ? 'Invalid token.' : `Error ${res.status}`;
+      return;
+    }
+    localStorage.setItem(TOKEN_KEY, token.value.trim());
+    const { posts } = (await res.json()) as { posts: ReportedPost[] };
+    message.textContent = posts.length ? '' : 'Nothing has been reported.';
+    list.textContent = '';
+    for (const post of posts) list.appendChild(row(post));
+  }
+
+  document.getElementById('auth')!.addEventListener('submit', (event) => {
+    event.preventDefault();
+    load();
+  });
+</script>

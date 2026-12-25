@@ -35,6 +35,7 @@ export const GET: APIRoute = () => {
     url('/faq', '0.5', 'monthly'),
     url('/about', '0.5', 'monthly'),
     url('/privacy', '0.3', 'yearly'),
+    url('/terms', '0.3', 'yearly'),
     url('/support', '0.4', 'monthly'),
     url('/ios', '0.6', 'monthly'),
   ];

@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { rateLimited } from '@/lib/abuse';
+import { rejectedPost } from '@/lib/content-filter';
 import {
   getForumThreads,
   createForumThread,
@@ -68,6 +69,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (typeof title   === 'string' && title.length   > 200)   return Response.json({ error: 'Title too long (max 200 chars)' },   { status: 400 });
   if (typeof content === 'string' && content.length > 10000) return Response.json({ error: 'Content too long (max 10000 chars)' }, { status: 400 });
   if (typeof author  === 'string' && author.length  > 50)    return Response.json({ error: 'Author name too long (max 50 chars)' }, { status: 400 });
+  const rejected = rejectedPost(title, author, authorLocation, content, ...(Array.isArray(tags) ? tags : []));
+  if (rejected) return Response.json({ error: rejected }, { status: 422 });
   if (!VALID_CATEGORIES.includes(category as ForumCategory)) return Response.json({ error: 'Invalid category' }, { status: 400 });
 
   try {
