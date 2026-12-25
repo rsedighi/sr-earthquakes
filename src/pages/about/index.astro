@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { REGIONS } from '@/lib/regions';
-import { generateBreadcrumbSchema, generateOrganizationSchema } from '@/lib/seo';
+import { generateBreadcrumbSchema, generateOrganizationSchema, MAKER } from '@/lib/seo';
 
 const baseUrl = import.meta.env.PUBLIC_BASE_URL ?? 'https://baytremor.com';
 const organizationSchema = generateOrganizationSchema();
@@ -53,6 +53,18 @@ const breadcrumbSchema = generateBreadcrumbSchema([
           residents experience hundreds of earthquakes each year. Bay Tremor makes this data
           accessible, understandable, and actionable.
         </p>
+      </section>
+
+      <section id="who" class="mb-12 bg-neutral-900 rounded-xl p-6 border border-white/10 scroll-mt-24">
+        <h2 class="text-2xl font-bold mb-4">Who Made This</h2>
+        <p class="text-neutral-300 leading-relaxed mb-5">
+          Bay Tremor, the website and the iPhone and iPad app, is designed and built by
+          <strong class="text-white">{MAKER.name}</strong>. It is an independent project, not affiliated with the USGS.
+        </p>
+        <div class="flex flex-wrap gap-3">
+          <a href={MAKER.linkedin} target="_blank" rel="me noopener" class="px-5 py-2.5 rounded-xl bg-white text-black font-medium hover:bg-neutral-200 transition-colors">LinkedIn</a>
+          <a href={MAKER.x} target="_blank" rel="me noopener" class="px-5 py-2.5 rounded-xl bg-white/10 text-white font-medium hover:bg-white/20 transition-colors">X (@ramin_sed)</a>
+        </div>
       </section>
 
       <section class="mb-12">

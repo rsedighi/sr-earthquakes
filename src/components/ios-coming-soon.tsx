@@ -87,16 +87,16 @@ export function IOSComingSoon() {
                   <span className="block bg-gradient-to-r from-orange-400 via-amber-400 to-yellow-400 bg-clip-text text-transparent">In your pocket.</span>
                 </h1>
                 <p className="text-lg sm:text-xl text-white/60 max-w-lg leading-relaxed">
-                  Real-time Bay Area earthquake alerts, interactive maps, and personalized notifications. Native iOS experience with home screen widgets.
+                  Bay Area quakes on a 3D map, alerts for your city, and what your neighbors felt.
                 </p>
               </div>
 
               <div className="grid sm:grid-cols-2 gap-4">
                 {[
-                  { icon: '⚡', title: 'Instant Alerts', desc: 'Push notifications within seconds' },
+                  { icon: '⚡', title: 'Quake Alerts', desc: 'By city, distance and magnitude' },
                   { icon: '📍', title: 'Location-Based', desc: 'Track quakes near you' },
-                  { icon: '🗺️', title: 'Interactive Maps', desc: 'Visualize seismic activity' },
-                  { icon: '📱', title: 'Home Widgets', desc: 'Latest quakes at a glance' },
+                  { icon: '🗺️', title: '3D Map', desc: 'Play back the past days' },
+                  { icon: '💬', title: 'Did You Feel It?', desc: 'Reports from people nearby' },
                 ].map((f, i) => (
                   <div key={i} className="flex items-start gap-3 p-4 rounded-2xl bg-white/[0.02] border border-white/5 hover:border-white/10 transition-colors">
                     <span className="text-2xl">{f.icon}</span>
