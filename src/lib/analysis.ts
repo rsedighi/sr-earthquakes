@@ -535,12 +535,19 @@ export function getActiveEarthquakeExpiry(earthquake: Earthquake): number | null
   return null;
 }
 
+/** Strong enough for the full Drop, Cover, and Hold On panel. Smaller felt quakes get one quiet line. */
+export function needsSafetyPanel(earthquake: Earthquake): boolean {
+  return earthquake.magnitude >= 4;
+}
+
+/** The latest active quake, except that a small aftershock never replaces a strong quake's safety panel. */
 export function findActiveEarthquake(earthquakes: Earthquake[], now = Date.now()): Earthquake | null {
-  return [...earthquakes]
-    .sort((a, b) => b.timestamp - a.timestamp)
-    .find(earthquake => {
+  const active = earthquakes
+    .filter(earthquake => {
       const expiresAt = getActiveEarthquakeExpiry(earthquake);
       return earthquake.timestamp <= now && expiresAt !== null && expiresAt >= now;
-    }) ?? null;
+    })
+    .sort((a, b) => b.timestamp - a.timestamp);
+  return active.find(needsSafetyPanel) ?? active[0] ?? null;
 }
 

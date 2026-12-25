@@ -149,6 +149,19 @@ function HeroQuakeSkeleton() {
   );
 }
 
+/** One quiet line after a small felt quake. M4+ gets ActiveSafetyPanel instead. */
+function SafetyNote() {
+  return (
+    <p className="flex items-center gap-2 px-1 text-xs text-neutral-400">
+      <Shield className="w-3.5 h-3.5 flex-shrink-0 text-amber-400/80" aria-hidden="true" />
+      <span>
+        If shaking starts again: drop, cover, and hold on.{' '}
+        <a href="/earthquake-preparedness" className="underline underline-offset-2 hover:text-white">Safety tips</a>
+      </span>
+    </p>
+  );
+}
+
 function ActiveSafetyPanel({
   earthquake,
   onViewDetail,
@@ -158,23 +171,17 @@ function ActiveSafetyPanel({
   onViewDetail: (earthquake: Earthquake) => void;
   onReportFelt: () => void;
 }) {
-  const urgent = earthquake.magnitude >= 4;
-
   return (
     <section
       aria-labelledby="active-safety-title"
-      className={`rounded-xl border p-4 sm:p-5 ${
-        urgent ? 'bg-red-500/10 border-red-500/35' : 'bg-amber-500/10 border-amber-500/30'
-      }`}
+      className="rounded-xl border p-4 sm:p-5 bg-red-500/10 border-red-500/35"
     >
       <div className="flex items-start gap-3">
-        <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
-          urgent ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-300'
-        }`}>
+        <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-red-500/20 text-red-300">
           <Shield className="w-5 h-5" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className={`text-xs font-semibold uppercase tracking-wider ${urgent ? 'text-red-300' : 'text-amber-300'}`}>
+          <p className="text-xs font-semibold uppercase tracking-wider text-red-300">
             If you are feeling shaking now
           </p>
           <p className="text-sm text-neutral-300 mt-1">Recent M{earthquake.magnitude.toFixed(1)} event · {quakeLine(earthquake)}</p>
@@ -306,6 +313,8 @@ export function LiveTab({
           onSetCity={onSetCity}
         />
       )}
+
+      {experienceMode === 'calm' && activeEarthquake && <SafetyNote />}
 
       <SwarmLink earthquakes={realtimeQuakes} />
 
@@ -669,12 +678,9 @@ export function LiveTab({
       </div>
 
       <CommunityWidget />
-      {experienceMode === 'calm' && (
-        <>
-          <AffiliateShowcase />
-          <IOSAppBanner />
-        </>
-      )}
+      {/* Always shown: most visits happen right after a quake. */}
+      <AffiliateShowcase />
+      <IOSAppBanner />
     </>
   );
 }

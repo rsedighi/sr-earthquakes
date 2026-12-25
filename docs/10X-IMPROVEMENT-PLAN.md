@@ -1148,6 +1148,8 @@ Also fixed while getting `astro check` to zero errors (verify after deploy):
   the server leaves out everything by those posters. Only the iPhone app offers it so far.
 - Swarms were only reachable from a button deep in `/history`. The homepage links to an active swarm and quake
   pages to the one they belong to (`src/lib/swarm-link.ts`); `/history?region=&quake=#swarms` opens it.
+- Any felt M2.5+ quake opened a large Drop, Cover, and Hold On panel and hid the products, city card and app
+  banner. Below M4 it is now one quiet line; M4+ keeps the panel. The products show in every state.
 
 ---
 

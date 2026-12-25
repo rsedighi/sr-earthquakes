@@ -2,7 +2,7 @@
 import { quakeLine } from '@/lib/quake-place';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { DashboardWithProviders } from '@/components/dashboard-with-providers';
-import { findActiveEarthquake, getMagnitudeColor, getMagnitudeLabel } from '@/lib/analysis';
+import { findActiveEarthquake, getMagnitudeColor, getMagnitudeLabel, needsSafetyPanel } from '@/lib/analysis';
 import { loadHomepageSnapshot } from '@/lib/server-data';
 import { getFeltHere } from '@/lib/d1';
 import { combineFelt } from '@/lib/felt';
@@ -18,7 +18,8 @@ const latestSignificant = snapshot.earthquakes.find(earthquake => earthquake.mag
 const primaryEarthquake = latestEarthquake;
 const primaryLabel = 'Latest Bay Area earthquake';
 const activeEarthquake = snapshot.state === 'live' ? findActiveEarthquake(snapshot.earthquakes) : null;
-const experienceMode = snapshot.state !== 'live' ? 'degraded' : activeEarthquake ? 'active' : 'calm';
+const showSafetyPanel = activeEarthquake !== null && needsSafetyPanel(activeEarthquake);
+const experienceMode = snapshot.state !== 'live' ? 'degraded' : showSafetyPanel ? 'active' : 'calm';
 const generatedText = snapshot.generatedAt
   ? new Date(snapshot.generatedAt).toLocaleString('en-US', {
       timeZone: 'America/Los_Angeles',
@@ -135,9 +136,16 @@ const formatEarthquakeTime = (timestamp: number) => new Date(timestamp).toLocale
           </section>
         )}
 
-        {activeEarthquake && (
-          <section class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 sm:p-5" aria-labelledby="server-safety-title">
-            <p class="text-xs font-semibold uppercase tracking-wider text-amber-300">If you are feeling shaking now</p>
+        {activeEarthquake && !showSafetyPanel && (
+          <p class="px-1 text-xs text-neutral-400">
+            If shaking starts again: drop, cover, and hold on.{' '}
+            <a href="/earthquake-preparedness" class="underline underline-offset-2 hover:text-white">Safety tips</a>
+          </p>
+        )}
+
+        {activeEarthquake && showSafetyPanel && (
+          <section class="rounded-xl border border-red-500/35 bg-red-500/10 p-4 sm:p-5" aria-labelledby="server-safety-title">
+            <p class="text-xs font-semibold uppercase tracking-wider text-red-300">If you are feeling shaking now</p>
             <p class="text-sm text-neutral-300 mt-1">Recent M{activeEarthquake.magnitude.toFixed(1)} event · {quakeLine(activeEarthquake)}</p>
             <h2 id="server-safety-title" class="text-lg sm:text-xl font-semibold mt-2">Drop, Cover, and Hold On</h2>
             <p class="text-sm text-neutral-300 mt-2 leading-relaxed">
