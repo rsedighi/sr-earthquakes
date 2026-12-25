@@ -27,7 +27,7 @@ const CHECK_INTERVAL_MS = 15 * 60 * 1000;
 const ALERT_COOLDOWN_SECONDS = 3 * 60 * 60;
 const FEED_STALE_MS = 10 * 60 * 1000;
 const DATASET = 'earthquake_events';
-const ALERT_FROM = { email: 'alerts@baytremor.com', name: 'BayTremor Monitor' };
+export const ALERT_FROM = { email: 'alerts@baytremor.com', name: 'BayTremor Monitor' };
 
 const KV_KEYS = {
   lastCheck: 'monitor:last-check-window',

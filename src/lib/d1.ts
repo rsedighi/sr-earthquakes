@@ -261,13 +261,15 @@ export async function likeComment(db: D1Database, commentId: string): Promise<vo
 // Flags from different people needed before a comment is hidden.
 const FLAGS_TO_HIDE = 3;
 
-export async function flagComment(db: D1Database, commentId: string, ipHash: string): Promise<void> {
-  await db.batch([
+/** True when this person had not reported this comment before. */
+export async function flagComment(db: D1Database, commentId: string, ipHash: string): Promise<boolean> {
+  const [added] = await db.batch([
     db.prepare('INSERT OR IGNORE INTO comment_flags (comment_id, ip_hash, created_at) SELECT id, ?, ? FROM comments WHERE id = ?')
       .bind(ipHash, Date.now(), commentId),
     db.prepare('UPDATE comments SET hidden = 1 WHERE id = ? AND (SELECT COUNT(*) FROM comment_flags WHERE comment_id = ?) >= ?')
       .bind(commentId, commentId, FLAGS_TO_HIDE),
   ]);
+  return added.meta.changes > 0;
 }
 
 export async function getCommentCount(db: D1Database, earthquakeId: string): Promise<number> {

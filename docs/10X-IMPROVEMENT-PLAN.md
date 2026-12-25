@@ -1150,6 +1150,9 @@ Also fixed while getting `astro check` to zero errors (verify after deploy):
   pages to the one they belong to (`src/lib/swarm-link.ts`); `/history?region=&quake=#swarms` opens it.
 - Any felt M2.5+ quake opened a large Drop, Cover, and Hold On panel and hid the products, city card and app
   banner. Below M4 it is now one quiet line; M4+ keeps the panel. The products show in every state.
+- App Review readiness: `rejectedPost` (`src/lib/content-filter.ts`) turns away slurs, threats, sexual content and
+  untrusted links on every posting endpoint, `/terms` sets the posting rules, and `/admin/reports` lists reported posts
+  to take down or restore. The first report of a post emails `OPS_ALERT_EMAIL`, a secret that still has to be set in production.
 
 ---
 

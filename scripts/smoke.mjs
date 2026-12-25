@@ -1,6 +1,6 @@
 // Post-deploy smoke test: node scripts/smoke.mjs https://baytremor.com
 const base = (process.argv[2] ?? 'https://baytremor.com').replace(/\/$/, '');
-const pages = ['/', '/today', '/history', '/ios', '/city/oakland'];
+const pages = ['/', '/today', '/history', '/ios', '/support', '/privacy', '/terms', '/city/oakland'];
 const failures = [];
 
 async function check(label, promise, expect) {

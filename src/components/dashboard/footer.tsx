@@ -77,6 +77,7 @@ export function DashboardFooter({ onShowFeedback }: FooterProps) {
             <li><a href="https://www.ready.gov/earthquakes" target="_blank" rel="noopener noreferrer" className="text-neutral-500 hover:text-white transition-colors flex items-center gap-1">Emergency Prep <ExternalLink className="w-3 h-3" /></a></li>
             <li><Link prefetch={false} href="/feed.xml" className="text-neutral-500 hover:text-white transition-colors">RSS Feed</Link></li>
             <li><Link prefetch={false} href="/privacy" className="text-neutral-500 hover:text-white transition-colors">Privacy Policy</Link></li>
+            <li><Link prefetch={false} href="/terms" className="text-neutral-500 hover:text-white transition-colors">Terms of Use</Link></li>
           </ul>
         </div>
       </div>
