@@ -94,8 +94,8 @@ export async function handleScheduled(env: CronEnv): Promise<void> {
     }
   }
 
-  // Persist Bay Area quakes to D1. Known quakes only get a changed USGS felt
-  // count written, so re-running with the same all_day snapshot is cheap and safe.
+  // Persist Bay Area quakes to D1. Known quakes are only written when USGS
+  // revised them, so re-running with the same all_day snapshot is cheap and safe.
   if (env.DB && allDayFeatures.length > 0) {
     try {
       const rows = featuresToInsertable(allDayFeatures);

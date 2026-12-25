@@ -82,6 +82,8 @@ export interface NotificationPayload {
   earthquakeId: string;
   magnitude: number;
   place: string;
+  /** What people know nearby, so the app names the quake the way the alert did. */
+  landmark?: string | null;
   time: number;
   latitude: number;
   longitude: number;
@@ -132,8 +134,8 @@ export function isAPNsConfigured(env: APNsEnv): boolean {
   return env.PREVIEW_MODE !== '1' && Boolean(env.APNS_KEY && env.APNS_KEY_ID && env.APNS_TEAM_ID);
 }
 
-function quakeData({ earthquakeId, magnitude, place, time, latitude, longitude, depth }: NotificationPayload) {
-  return { id: earthquakeId, magnitude, place, time, latitude, longitude, depth };
+function quakeData({ earthquakeId, magnitude, place, landmark, time, latitude, longitude, depth }: NotificationPayload) {
+  return { id: earthquakeId, magnitude, place, landmark, time, latitude, longitude, depth };
 }
 
 export async function sendAPNs(

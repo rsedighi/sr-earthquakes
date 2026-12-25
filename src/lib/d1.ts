@@ -216,10 +216,17 @@ function slugify(title: string): string {
 
 // ── Comments ──────────────────────────────────────────────────────────────────
 
-export async function getComments(db: D1Database, earthquakeId: string): Promise<Comment[]> {
+/**
+ * SQL that leaves out posts by anyone who wrote one of the given comments. Takes one
+ * bound value: a JSON list of comment ids. The comments table must be aliased `c`.
+ */
+export const NOT_BLOCKED = `(c.poster IS NULL OR c.poster NOT IN (
+  SELECT poster FROM comments WHERE poster IS NOT NULL AND id IN (SELECT value FROM json_each(?))))`;
+
+export async function getComments(db: D1Database, earthquakeId: string, blocked: string[] = []): Promise<Comment[]> {
   const { results } = await db
-    .prepare('SELECT * FROM comments WHERE earthquake_id = ? AND hidden = 0 ORDER BY created_at DESC')
-    .bind(earthquakeId)
+    .prepare(`SELECT c.* FROM comments c WHERE c.earthquake_id = ? AND c.hidden = 0 AND ${NOT_BLOCKED} ORDER BY c.created_at DESC`)
+    .bind(earthquakeId, JSON.stringify(blocked))
     .all();
   return results.map(rowToComment);
 }
@@ -232,15 +239,17 @@ export async function createComment(db: D1Database, data: {
   location?: string;
   feltIt?: boolean;
   intensity?: number;
+  /** Hash of the poster's random id. Stays on the server. */
+  poster?: string;
 }): Promise<Comment> {
   const id = uuid();
   const now = Date.now();
   await db
     .prepare(
-      `INSERT INTO comments (id, earthquake_id, parent_id, author, content, created_at, likes, location, felt_it, intensity)
-       VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`
+      `INSERT INTO comments (id, earthquake_id, parent_id, author, content, created_at, likes, location, felt_it, intensity, poster)
+       VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
     )
-    .bind(id, data.earthquakeId, data.parentId ?? null, data.author, data.content, now, data.location ?? null, data.feltIt ? 1 : 0, data.intensity ?? null)
+    .bind(id, data.earthquakeId, data.parentId ?? null, data.author, data.content, now, data.location ?? null, data.feltIt ? 1 : 0, data.intensity ?? null, data.poster ?? null)
     .run();
   return { id, earthquakeId: data.earthquakeId, parentId: data.parentId ?? null, author: data.author, content: data.content, createdAt: now, updatedAt: null, likes: 0, location: data.location ?? null, feltIt: data.feltIt ?? false, intensity: data.intensity ?? null };
 }

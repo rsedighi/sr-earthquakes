@@ -949,7 +949,7 @@ Phase 4 exit checklist:
   track the share with `hasNote` on `felt_report_submitted` (before: about 4 in 10 had one).
 - [~] Add anti-spam/rate limiting (`POST_LIMITER`, 20 posts/min per IP).
 - [~] Link contributors back to saved-area activation (alert link after reporting).
-- [ ] Move the iPhone app from `/api/forum/*` to `/api/community` and send `intensity`, then retire the forum API and tables.
+- [~] Move the iPhone app from `/api/forum/*` to `/api/community` and send `intensity` (built after app build 3), then retire the forum API and tables once nobody runs build 3 or older.
 - [ ] Measure whether community features increase retention.
 
 Phase 5 exit checklist:
@@ -1138,6 +1138,11 @@ Also fixed while getting `astro check` to zero errors (verify after deploy):
   fields are now 16px on touch devices.
 - The dashboard city card opened the change-city popup; it now links to `/city/[slug]`, with a small
   "Change" button beside it. Once alerts are on, the alert card shrinks to a one-line status.
+- D1 kept each quake's first automatic magnitude and location, so `/community` could say 3.4 and the
+  quake page 3.3. The cron now writes whatever USGS revised, for quakes up to a week old.
+- People can block a poster (App Review asks for it). Posts store a hash of a random id from the
+  poster's phone or browser. Readers send the ids of comments they blocked in `X-Blocked-Comments`, and
+  the server leaves out everything by those posters. Only the iPhone app offers it so far.
 
 ---
 
