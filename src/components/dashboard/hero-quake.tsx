@@ -13,6 +13,8 @@ import {
 import type { Earthquake } from '@/lib/types';
 import { getLocationContext } from '@/lib/regions';
 import { getMagnitudeColor, getMagnitudeLabel } from '@/lib/analysis';
+import { earthquakePagePath } from '@/lib/share-copy';
+import { trackAction } from '@/lib/telemetry';
 import { useUnits } from '@/lib/unit-context';
 import { formatPlaceDistance } from '@/lib/units';
 import type { ExperienceMode, MyCityData, MyCityStatsData } from './types';
@@ -20,7 +22,6 @@ import type { ExperienceMode, MyCityData, MyCityStatsData } from './types';
 export function HeroQuake({
   earthquakes,
   experienceMode,
-  onViewDetails,
   myCity,
   myCityStats,
   myCityLoaded,
@@ -28,7 +29,6 @@ export function HeroQuake({
 }: {
   earthquakes: Earthquake[];
   experienceMode: ExperienceMode;
-  onViewDetails: (eq: Earthquake) => void;
   myCity: MyCityData | null;
   myCityStats: MyCityStatsData | null;
   myCityLoaded: boolean;
@@ -76,9 +76,10 @@ export function HeroQuake({
   
   return (
     <div className="grid grid-cols-1 md:grid-cols-4 gap-3 sm:gap-4">
-      <button
-        onClick={() => onViewDetails(notableQuake)}
-        className={`${experienceMode === 'degraded' ? 'md:col-span-4' : 'md:col-span-3'} card p-4 sm:p-5 text-left group transition-all hover:bg-white/[0.03] ${heroAccent}`}
+      <a
+        href={earthquakePagePath(notableQuake.id)}
+        onClick={() => trackAction('earthquake_opened', { source: 'hero' })}
+        className={`${experienceMode === 'degraded' ? 'md:col-span-4' : 'md:col-span-3'} card p-4 sm:p-5 flex flex-col justify-center text-left group transition-all hover:bg-white/[0.03] ${heroAccent}`}
       >
         <div className="flex items-center gap-1.5 mb-3">
           <Zap className="w-3 h-3 text-neutral-500" />
@@ -130,7 +131,7 @@ export function HeroQuake({
           
           <ChevronRight className="w-5 h-5 text-neutral-600 group-hover:text-neutral-400 flex-shrink-0 transition-colors hidden sm:block" />
         </div>
-      </button>
+      </a>
       
       {experienceMode !== 'degraded' && (myCityLoaded && myCity ? (
         <div className="md:col-span-1 card relative group transition-all hover:bg-white/[0.03]">

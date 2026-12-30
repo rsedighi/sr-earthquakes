@@ -306,7 +306,6 @@ export function LiveTab({
         <HeroQuake
           earthquakes={realtimeQuakes}
           experienceMode={experienceMode}
-          onViewDetails={onViewDetail}
           myCity={myCity}
           myCityStats={myCityStats}
           myCityLoaded={myCityLoaded}
